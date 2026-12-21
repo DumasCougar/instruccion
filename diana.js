@@ -41,7 +41,7 @@
     master = master || (() => { const m = ac.createGain(); m.gain.value = 1; m.connect(ac.destination); return m; })();
     const s = ac.createBufferSource(); s.buffer = buf; s.connect(master); s.onended = () => cb && cb(); s.start(); cur = s; return s;
   }
-  let cur = null;
+  let cur = null, voiceSrc = null;
   // Voces grabadas por el usuario (se guardan solo en este móvil)
   const idb = () => new Promise((ok, ko) => { const r = indexedDB.open('instruccion-diana', 1); r.onupgradeneeded = () => r.result.createObjectStore('voz', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
   async function myClips() { try { const db = await idb(); return await new Promise(ok => { const q = db.transaction('voz').objectStore('voz').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => ok([]); }); } catch { return []; } }
@@ -92,15 +92,27 @@
     const mine = await myClips();
     const own = !snoozed && mine.length ? mine[dayNo() % mine.length] : null;
     const [horn, v] = await Promise.all([load('corneta'), own ? loadClip(own) : voice ? load(voice) : null]);
-    const hornThen = cb => horn ? playBuf(horn, cb) : (loopT = setTimeout(cb, bugle(1) + 300));
-    const speak = cb => v ? playBuf(v, cb) : say(text, cb);
-    (function step() {
+    // La corneta arranca sola; a los 2,5 s entra el Sargento y la corneta baja y sigue sonando por detrás
+    const cycle = () => {
       if (!playing) return;
-      hornThen(() => { if (!playing) return; loopT = setTimeout(() => { if (!playing) return; speak(() => { if (playing) loopT = setTimeout(step, 1500); }); }, 300); });
-    })();
+      if (!horn || !v) { // respaldo: sin audios, voz del móvil
+        const go = () => say(text, () => { if (playing) loopT = setTimeout(cycle, 1500); });
+        return horn ? (playBuf(horn), loopT = setTimeout(go, 2500)) : (loopT = setTimeout(go, bugle(1) + 300));
+      }
+      master = master || (() => { const m = ac.createGain(); m.gain.value = 1; m.connect(ac.destination); return m; })();
+      const hg = ac.createGain(); hg.connect(master);
+      const hs = ac.createBufferSource(); hs.buffer = horn; hs.connect(hg); cur = hs;
+      const t0 = ac.currentTime + 0.05, tv = t0 + 2.5, tend = tv + v.duration;
+      hg.gain.setValueAtTime(0.9, t0); hg.gain.setValueAtTime(0.9, tv - 0.25); hg.gain.linearRampToValueAtTime(0.22, tv);
+      hg.gain.setValueAtTime(0.22, tend); hg.gain.linearRampToValueAtTime(0.0001, tend + 1.6);
+      hs.start(t0); hs.stop(tend + 1.7);
+      const vs = ac.createBufferSource(); vs.buffer = v; vs.connect(master); vs.start(tv); voiceSrc = vs;
+      loopT = setTimeout(cycle, (tend + 3.2 - ac.currentTime) * 1000);
+    };
+    cycle();
   }
   async function shout(voice, text) { if (!ac) unlock(); const v = await load(voice); v ? playBuf(v) : say(text); }
-  function stop() { playing = false; clearTimeout(loopT); try { cur && cur.stop(); } catch {} try { speechSynthesis.cancel(); } catch {} try { master && master.disconnect(); master = null; } catch {} }
+  function stop() { playing = false; clearTimeout(loopT); try { cur && cur.stop(); } catch {} try { voiceSrc && voiceSrc.stop(); } catch {} try { speechSynthesis.cancel(); } catch {} try { master && master.disconnect(); master = null; } catch {} }
 
   // ------------------------------------------------ programación
   let api = null; // { get(), set(alarm), name(), onStart() }
