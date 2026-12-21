@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.7.8';
+const APP_VERSION = '0.7.9';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -814,20 +814,30 @@ function viewProgress() {
 }
 
 // ------------------------------------------------------------------ cuenta
-$('meBtn').onclick = () => {
-  const b = openSheet(`<h2>${esc(userName || 'Mi cuenta')}</h2><p class="soft">${esc(session?.user?.email || '')}</p>
-    <button class="btn ghost wide" id="mProf">Mi perfil y cuestionario</button>
-    ${isAdmin ? '<button class="btn primary wide" id="mAdmin">👥 Usuarios</button>' : ''}
-    <button class="btn ghost wide" id="mDiana">🎺 Diana (despertador)</button>
-    <button class="btn ghost wide" id="mVoice">Voz del Sargento: ${D?.profile?.voice === false ? 'apagada' : 'encendida'}</button>
-    <div class="actions"><a class="btn gold" href="${RANCHO_URL}" target="_blank" rel="noopener">Rancho</a><a class="btn gold" href="${AVANZADA_URL}" target="_blank" rel="noopener">Avanzada</a></div>
-    <button class="btn ghost wide" id="mOut">Salir</button><p class="ver">Instrucción · versión ${APP_VERSION}${DEMO ? ' · DEMO' : ''}</p>`);
-  b.querySelector('#mProf').onclick = () => { closeSheet(); onboarding(true); };
-  b.querySelector('#mAdmin')?.addEventListener('click', () => { closeSheet(); usersPanel(); });
-  b.querySelector('#mDiana').onclick = () => { closeSheet(); if (D?.profile) Diana.settings(); };
-  b.querySelector('#mVoice').onclick = () => { if (D.profile) { D.profile.voice = D.profile.voice === false; save(); } closeSheet(); toast('Voz ' + (D.profile?.voice === false ? 'apagada' : 'encendida')); };
-  b.querySelector('#mOut').onclick = () => { closeSheet(); logout(); };
-};
+// «Mi cuenta» es común a toda la familia (rancho/familia/cuenta.js); aquí solo va lo particular de Instrucción
+$('meBtn').onclick = () => TrincheraCuenta.open({
+  app: 'instruccion', version: APP_VERSION + (DEMO ? ' · DEMO' : ''), name: userName, email: session?.user?.email, admin: isAdmin, trialDays,
+  own: [
+    { icon: '📋', label: 'Mi perfil', fn: () => onboarding(true) },
+    { icon: '🎺', label: 'Diana', fn: () => { if (D?.profile) Diana.settings(); else toast('Primero rellena tu perfil'); } },
+    { icon: D?.profile?.voice === false ? '🔇' : '🔊', label: 'Voz', sub: D?.profile?.voice === false ? 'apagada' : 'encendida',
+      fn: () => { if (D.profile) { D.profile.voice = D.profile.voice === false; save(); } toast('Voz ' + (D.profile?.voice === false ? 'apagada' : 'encendida')); } },
+  ],
+  sheet: (t, html) => openSheet(`<h2>${esc(t)}</h2>${html}`), close: closeSheet, users: usersPanel, openApp: openFamily,
+  password: async pw => { await fresh(); await authFetch('/auth/v1/user', { password: pw }, 'PUT', session.access_token); },
+  confirm: (t, text, ok, fn) => {
+    const b = openSheet(`<h2>${esc(t)}</h2><p style="margin:8px 0 16px">${esc(text)}</p><div class="actions"><button class="btn primary" id="cOk">${esc(ok)}</button><button class="btn ghost" id="cNo">Cancelar</button></div>`);
+    b.querySelector('#cOk').onclick = () => { closeSheet(); fn(); }; b.querySelector('#cNo').onclick = closeSheet;
+  },
+  logout: () => logout(), toast,
+});
+/** Abre otra app de la familia; si aún no la tiene, se la activa con su misma cuenta. */
+async function openFamily(id) {
+  const w = window.open('about:blank', '_blank'), url = id === 'avanzada' ? AVANZADA_URL : RANCHO_URL;
+  try { const st = await cloud.rpc('apps_status'); if (!st[id]) await cloud.rpc(id === 'avanzada' ? 'avanzada_self_join' : 'rancho_self_join'); } catch (err) { toast(err.message, 6000); }
+  if (w) w.location = url; else location.href = url;
+}
+let trialDays = null;
 // Panel común de usuarios de la familia (el mismo que en Avanzada y Rancho)
 function usersPanel() {
   if (document.getElementById('usersFrame')) return;
@@ -847,6 +857,7 @@ function logout(msg) { const s = session; session = null; store.set('session', n
 async function checkAccess() {
   const st = await cloud.rpc('apps_status').catch(() => null);
   if (!st) return true; // sin conexión: se deja entrar con lo guardado
+  trialDays = st.dias_prueba ?? null;
   if (st.prueba_terminada) throw new Error('Tu prueba de 30 días ha terminado. El administrador ya está avisado.');
   const me = await cloud.rpc('rancho_me').catch(() => null);
   isAdmin = !!me?.admin; store.set('admin', isAdmin);
