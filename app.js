@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.7.5';
+const APP_VERSION = '0.7.6';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -48,6 +48,8 @@ let cloud = {
   async rpc(fn, args) { await fresh(); return authFetch('/rest/v1/rpc/' + fn, args || {}, 'POST', session.access_token); },
   async load() { await fresh(); const u = await authFetch('/auth/v1/user', null, 'GET', session.access_token); return { data: u.user_metadata?.instruccion || null, name: u.user_metadata?.name || '' }; },
   async save(data) { await fresh(); await authFetch('/auth/v1/user', { data: { instruccion: data } }, 'PUT', session.access_token); },
+  async inbox() { await fresh(); const u = await authFetch('/auth/v1/user', null, 'GET', session.access_token); return u.user_metadata?.instruccion_inbox || []; },
+  async setInbox(a) { await fresh(); await authFetch('/auth/v1/user', { data: { instruccion_inbox: a } }, 'PUT', session.access_token); },
   logout(tok) { fetch(SUPA + '/auth/v1/logout', { method: 'POST', headers: { apikey: SUPA_KEY, Authorization: 'Bearer ' + tok } }).catch(() => {}); },
 };
 if (DEMO && window.InstruccionDemo) cloud = window.InstruccionDemo(cloud);
@@ -433,8 +435,8 @@ function viewToday() {
   } else if (d.kind === 'walk') {
     main = `<div class="card navy">${sarge(d.done ? 'Marcha cumplida. Las piernas lo agradecerán mañana.' : 'Hoy toca marcha. Mínimo 45 minutos a buen paso, y si es por el monte, mejor.')}</div>
       <div class="card"><div class="eyebrow">Hoy · Marcha</div><h2>Caminata con Avanzada</h2>
-      <p class="soft">Busca una ruta en Avanzada y sal a caminar. Cuenta como entrenamiento.</p>
-      <div class="actions"><a class="btn gold" href="${AVANZADA_URL}" target="_blank" rel="noopener">Abrir Avanzada</a>${d.done ? '<span class="pill ok">Hecho ✓</span>' : '<button class="btn primary" id="walkDone">He hecho la marcha</button>'}</div></div>`;
+      <p class="soft">${d.done ? 'Apuntada en tu semana.' : 'Pulsa «Empezar»: se abre Avanzada y graba la ruta con el reloj en marcha. Cuando termines y guardes, se apunta aquí sola.'}</p>
+      <div class="actions">${d.done ? '<span class="pill ok">Hecho ✓</span>' : '<button class="btn primary" id="walkGo">Empezar la marcha</button><button class="btn ghost" id="walkDone">Ya la hice</button>'}</div></div>`;
   } else if (['yoga', 'stretch', 'run'].includes(d.kind)) {
     const s = buildFlow(d.kind);
     const msg = d.done ? 'Cumplido. Así se forja un soldado.' : d.kind === 'run' ? 'Hoy toca correr. Zapatillas puestas y a la calle: yo te voy avisando de cuándo correr y cuándo andar.' : d.kind === 'yoga' ? 'Hoy toca yoga. Un buen soldado también sabe respirar y moverse con control.' : 'Hoy toca estirar. Ocho minutos y tu cuerpo te lo agradece.';
@@ -445,7 +447,8 @@ function viewToday() {
   } else if (d.kind === 'bike') {
     main = `<div class="card navy">${sarge(d.done ? 'Salida en bici cumplida. Buen trabajo.' : 'Hoy toca bici. Entre 45 y 90 minutos a ritmo cómodo; si hay cuestas, mejor. Casco puesto.')}</div>
       <div class="card"><div class="eyebrow">Hoy · Bici</div><h2>Salida en bici</h2>
-      ${d.done ? '<span class="pill ok">Hecho ✓</span>' : bikeForm()}</div>`;
+      <p class="soft">${d.done ? 'Apuntada en tu semana.' : 'Pulsa «Empezar»: Avanzada graba la salida con el reloj en marcha y, al terminar, se apunta aquí sola.'}</p>
+      <div class="actions">${d.done ? '<span class="pill ok">Hecho ✓</span>' : '<button class="btn primary" id="bikeGo">Empezar la salida</button><button class="btn ghost" id="bikeHand">Apuntar a mano</button>'}</div></div>`;
   } else {
     const next = D.week.days.find(x => x.date > d.date && x.kind === 'train');
     main = `<div class="card navy">${sarge('Hoy descanso. Descansar también es parte de la instrucción. Estira un poco y bebe agua.')}</div>
@@ -472,7 +475,10 @@ function viewToday() {
   mountAnims($('view'));
   $('goFlow')?.addEventListener('click', () => startSession(d.kind, d));
   wireBike(d);
-  $('walkDone')?.addEventListener('click', () => logWalk(d));
+  $('walkDone')?.addEventListener('click', () => logActivitySheet('walk', d));
+  $('walkGo')?.addEventListener('click', () => goAvanzada('walk', d));
+  $('bikeGo')?.addEventListener('click', () => goAvanzada('bike', d));
+  $('bikeHand')?.addEventListener('click', () => logActivitySheet('bike', d));
   $('extra')?.addEventListener('click', () => pickExtra());
   $('toProf')?.addEventListener('click', () => onboarding(true));
   window.Diana && Diana.wire();
@@ -481,10 +487,10 @@ function pickExtra() {
   const b = openSheet(`<h2>Sesión extra</h2><p class="soft">Elige qué quieres trabajar hoy.</p>
     ${Object.entries(VARIANTS).map(([k, v]) => `<button class="day" data-v="${k}"><div class="ico">▲</div><div class="what">${esc(v.title)}<small>${esc(v.sub)}</small></div></button>`).join('')}
     ${['yoga', 'stretch', 'run'].map(k => `<button class="day" data-v="${k}"><div class="ico">${KINDS[k].ico}</div><div class="what">${esc(KINDS[k].t)}<small>${esc(buildFlow(k).sub)}</small></div></button>`).join('')}
-    <button class="day" data-v="bike"><div class="ico">◎</div><div class="what">Bici<small>Apuntar una salida</small></div></button>
-    <button class="day" data-v="walk"><div class="ico">⛰</div><div class="what">Marcha<small>Apuntar una caminata</small></div></button>`);
+    <button class="day" data-v="bike"><div class="ico">◎</div><div class="what">Bici<small>Grabarla con Avanzada o apuntarla</small></div></button>
+    <button class="day" data-v="walk"><div class="ico">⛰</div><div class="what">Marcha<small>Grabarla con Avanzada o apuntarla</small></div></button>`);
   b.querySelectorAll('[data-v]').forEach(x => x.onclick = () => { closeSheet(); const v = x.dataset.v;
-    if (v === 'bike' || v === 'walk') return logActivitySheet(v, todayPlan()?.kind === v ? todayPlan() : null);
+    if (v === 'bike' || v === 'walk') return activityChoice(v, todayPlan()?.kind === v ? todayPlan() : null);
     startSession(v, todayPlan()?.kind === v ? todayPlan() : null); });
 }
 function bikeForm() { return `<div class="grid2"><div class="field"><label for="bMin">Minutos</label><input id="bMin" type="number" inputmode="numeric" min="5" max="600" value="60"></div><div class="field"><label for="bKm">Kilómetros</label><input id="bKm" type="number" inputmode="decimal" step="0.1" min="0" max="400"></div></div><button class="btn primary wide" id="bOk">He hecho la salida</button>`; }
@@ -493,6 +499,47 @@ function saveActivity(kind, min, km, d) {
   D.log.push(Object.assign({ d: todayIso(), kind, min }, km ? { km } : {})); D.log = D.log.slice(-300);
   if (d) d.done = true; save(); closeSheet(); render(); toast((KINDS[kind]?.t || 'Actividad') + ' anotada ✓');
 }
+// Marcha o bici: se abre Avanzada grabando (la app de Android si está instalada; si no, la web)
+function goAvanzada(kind, d) {
+  const day = d?.date || todayIso();
+  const web = AVANZADA_URL + '?instruccion=' + kind + '&d=' + day;
+  store.set('waitAvz', Date.now());
+  if (/android/i.test(navigator.userAgent)) {
+    location.href = `intent://grabar?tipo=${kind}&d=${day}#Intent;scheme=avanzada;package=es.senda.app;S.browser_fallback_url=${encodeURIComponent(web)};end`;
+  } else { const w = window.open(web, '_blank'); if (!w) location.href = web; }
+  toast(kind === 'bike' ? 'Abriendo Avanzada para grabar la salida…' : 'Abriendo Avanzada para grabar la marcha…', 4000);
+}
+function activityChoice(kind, d) {
+  const b = openSheet(`<h2>${kind === 'bike' ? 'Salida en bici' : 'Marcha'}</h2><p class="soft">Grábala con Avanzada y se apunta sola al terminar, o apúntala a mano si ya la has hecho.</p>
+    <div class="actions"><button class="btn primary" id="acGo">Empezar con Avanzada</button><button class="btn ghost" id="acHand">Apuntar a mano</button></div>`);
+  b.querySelector('#acGo').onclick = () => { closeSheet(); goAvanzada(kind, d); };
+  b.querySelector('#acHand').onclick = () => { closeSheet(); logActivitySheet(kind, d); };
+}
+// Lo que Avanzada ha grabado para Instrucción llega al «buzón» de la cuenta: se apunta y se vacía
+let inboxBusy = false;
+async function pullInbox() {
+  if (inboxBusy || !D?.profile || !cloud.inbox) return;
+  inboxBusy = true;
+  try {
+    const box = await cloud.inbox(); if (!box.length) return;
+    const seen = new Set(D.log.map(l => l.id).filter(Boolean)); const got = [];
+    for (const it of box) {
+      if (!it || seen.has(it.id)) continue;
+      D.log.push(Object.assign({ d: it.d || todayIso(), kind: it.kind === 'bike' ? 'bike' : 'walk', min: it.min || 0, id: it.id, src: 'avanzada' }, it.km ? { km: it.km } : {}, it.gain ? { gain: it.gain } : {}));
+      const day = D.week?.days.find(x => x.date === it.d && x.kind === it.kind) || D.week?.days.find(x => x.date === it.d && ['walk', 'bike'].includes(x.kind));
+      if (day) day.done = true;
+      got.push(it);
+    }
+    D.log = D.log.slice(-300);
+    await cloud.setInbox([]);
+    if (got.length) {
+      save(); render();
+      const it = got[got.length - 1];
+      toast(`${it.kind === 'bike' ? 'Bici' : 'Marcha'} de ${it.min} min${it.km ? ' y ' + String(it.km).replace('.', ',') + ' km' : ''} apuntada desde Avanzada ✓`, 5000);
+    }
+  } catch {} finally { inboxBusy = false; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D && session) pullInbox(); });
 function logActivitySheet(kind, d) {
   const b = openSheet(`<h2>Apuntar ${kind === 'bike' ? 'salida en bici' : 'marcha'}</h2>${bikeForm().replace('He hecho la salida', 'Guardar')}`);
   if (kind === 'walk') b.querySelector('#bMin').value = 45;
@@ -522,11 +569,12 @@ function viewWeek() {
 function dayDetail(d, i) {
   if (d.kind !== 'train') {
     const b = openSheet(`<div class="eyebrow">${DAYS_L[i]} ${+d.date.slice(8)}</div><h2>${esc(dayLabel(d))}</h2>
-      <p class="soft">${d.kind === 'walk' ? 'Caminata de 45 minutos o más. Elige la ruta en Avanzada.' : d.kind === 'run' ? esc(buildFlow('run').title + ': ' + buildFlow('run').sub) : d.kind === 'rest' ? 'Día de descanso. Puedes estirar o dar un paseo tranquilo.' : esc(KINDS[d.kind].sub)}</p>
-      <div class="actions">${d.kind === 'walk' && !d.done && d.date <= todayIso() ? '<button class="btn primary" id="w">He hecho la marcha</button>' : ''}${['yoga', 'stretch', 'run'].includes(d.kind) ? '<button class="btn primary" id="go">Empezar</button>' : ''}</div>
+      <p class="soft">${d.kind === 'walk' ? 'Caminata de 45 minutos o más. Ese día, pulsa «Empezar con Avanzada»: graba la ruta con el reloj y se apunta aquí sola.' : d.kind === 'run' ? esc(buildFlow('run').title + ': ' + buildFlow('run').sub) : d.kind === 'rest' ? 'Día de descanso. Puedes estirar o dar un paseo tranquilo.' : esc(KINDS[d.kind].sub)}</p>
+      <div class="actions">${['walk', 'bike'].includes(d.kind) && !d.done && d.date <= todayIso() ? '<button class="btn primary" id="ag">Empezar con Avanzada</button><button class="btn ghost" id="w">Ya la hice</button>' : ''}${['yoga', 'stretch', 'run'].includes(d.kind) ? '<button class="btn primary" id="go">Empezar</button>' : ''}</div>
       <label>Cambiar este día por</label>
       <div class="chips">${[['train', 'Instrucción'], ['walk', 'Marcha'], ['run', 'Carrera'], ['bike', 'Bici'], ['yoga', 'Yoga'], ['stretch', 'Estiramientos'], ['rest', 'Descanso']].filter(([k]) => k !== d.kind).map(([k, v]) => `<button class="chip" data-k="${k}">${v}</button>`).join('')}</div>`);
-    b.querySelector('#w')?.addEventListener('click', () => { closeSheet(); logWalk(d); });
+    b.querySelector('#w')?.addEventListener('click', () => { closeSheet(); logActivitySheet(d.kind, d); });
+    b.querySelector('#ag')?.addEventListener('click', () => { closeSheet(); goAvanzada(d.kind, d); });
     b.querySelector('#go')?.addEventListener('click', () => { closeSheet(); startSession(d.kind, d); });
     b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => { d.kind = x.dataset.k; if (d.kind === 'train') d.variant = d.variant || 'A'; save(); closeSheet(); render(); });
     return;
@@ -572,7 +620,7 @@ function vozParts(text) {
 function vozStop() { vozQ = []; try { vozEl && vozEl.pause(); } catch {} try { speechSynthesis.cancel(); } catch {} }
 function vozNext() {
   const f = vozQ.shift(); if (!f) return;
-  vozEl = vozEl || new Audio(); vozEl.src = 'voz/' + f + '.mp3'; vozEl.onended = () => setTimeout(vozNext, 120);
+  vozEl = vozEl || new Audio(); vozEl.src = 'voz/' + f + '.mp3?v=2'; vozEl.onended = () => setTimeout(vozNext, 120);
   vozEl.play().catch(() => {});
 }
 function say(text, append) {
@@ -799,7 +847,7 @@ if (window.Diana) Diana.init({
 async function start() {
   $('login').hidden = true; $('app').hidden = false;
   D = Object.assign(blank(), store.get(dataKey(), {})); render();
-  await pullCloud(); render();
+  await pullCloud(); render(); pullInbox();
   if (window.TrincheraNovedades && !DEMO) TrincheraNovedades.check({ current: 'instruccion', user: session.user.id,
     has: async () => { const st = await cloud.rpc('apps_status'); return { avanzada: !!st.avanzada, rancho: !!st.rancho, instruccion: true }; },
     open: async app => { const w = window.open('about:blank', '_blank');
