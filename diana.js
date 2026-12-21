@@ -44,7 +44,25 @@
     'Cinco minutos de gracia. Luego vuelvo, y vuelvo peor.',
   ];
   const AGAIN = ['¡Se acabó la prórroga, recluta! ¡Arriba!', '¡Ya está bien de sábanas, soldado!', '¡Segundo aviso! El tercero no lo quieres oír.'];
-  const pick = (list, salt = 0) => { const d = new Date(); const n = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5); return list[(n * 7 + salt) % list.length]; };
+  const dayNo = () => { const d = new Date(); return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5); };
+  const pickI = (list, salt = 0) => (dayNo() * 7 + salt) % list.length;
+  const pick = (list, salt = 0) => list[pickI(list, salt)];
+  const OK_LINE = '¡Así me gusta, soldado! ¡A por la instrucción de hoy!';
+  // Audios grabados: corneta de verdad (muestras de trompeta) y la voz del Sargento a grito
+  const BUF = {};
+  const BASE = (document.currentScript && document.currentScript.src || location.href).replace(/[^/]*$/, '') + 'audio/';
+  async function load(name) {
+    if (BUF[name]) return BUF[name];
+    try { const r = await fetch(BASE + name + '.mp3'); const a = await r.arrayBuffer(); BUF[name] = await new Promise((ok, ko) => ac.decodeAudioData(a, ok, ko)); } catch { BUF[name] = null; }
+    return BUF[name];
+  }
+  const clip = (k, i) => k + String(i + 1).padStart(2, '0');
+  function playBuf(buf, cb) {
+    if (!buf || !ac) return cb && setTimeout(cb, 10);
+    master = master || (() => { const m = ac.createGain(); m.gain.value = 1; m.connect(ac.destination); return m; })();
+    const s = ac.createBufferSource(); s.buffer = buf; s.connect(master); s.onended = () => cb && cb(); s.start(); cur = s; return s;
+  }
+  let cur = null;
 
   // ------------------------------------------------ corneta (sintetizada: corneta natural en Do, sin pistones)
   let ac = null, master = null, playing = false, loopT = null;
@@ -84,15 +102,18 @@
       const v = speechSynthesis.getVoices().filter(x => /^es(-|_)ES/i.test(x.lang)); u.voice = v.find(x => /male|hombre|jorge|pablo|alvaro|enrique|diego/i.test(x.name)) || v[0] || null;
       u.onend = () => cb && cb(); u.onerror = () => cb && cb(); speechSynthesis.speak(u); } catch { cb && cb(); }
   }
-  function sequence(text) {
-    playing = true;
-    const ms = bugle(2);
-    loopT = setTimeout(function step() {
+  async function sequence(text, voice) {
+    playing = true; if (!ac) unlock();
+    const [horn, v] = await Promise.all([load('corneta'), voice ? load(voice) : null]);
+    const hornThen = cb => horn ? playBuf(horn, cb) : (loopT = setTimeout(cb, bugle(1) + 300));
+    const speak = cb => v ? playBuf(v, cb) : say(text, cb);
+    (function step() {
       if (!playing) return;
-      say(text, () => { if (!playing) return; loopT = setTimeout(() => { if (!playing) return; const m = bugle(1); loopT = setTimeout(step, m + 600); }, 1200); });
-    }, ms + 300);
+      hornThen(() => { if (!playing) return; loopT = setTimeout(() => { if (!playing) return; speak(() => { if (playing) loopT = setTimeout(step, 1500); }); }, 400); });
+    })();
   }
-  function stop() { playing = false; clearTimeout(loopT); try { speechSynthesis.cancel(); } catch {} try { master && master.disconnect(); master = null; } catch {} }
+  async function shout(voice, text) { if (!ac) unlock(); const v = await load(voice); v ? playBuf(v) : say(text); }
+  function stop() { playing = false; clearTimeout(loopT); try { cur && cur.stop(); } catch {} try { speechSynthesis.cancel(); } catch {} try { master && master.disconnect(); master = null; } catch {} }
 
   // ------------------------------------------------ programación
   let api = null; // { get(), set(alarm), name(), onStart() }
@@ -113,6 +134,7 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('mesilla').hidden) keepAwake(); });
   function mesilla() {
     unlock(); keepAwake(); snoozed = 0; ringAt = nextRing();
+    ['corneta', clip('w', pickI(WAKE)), clip('ok', 0), clip('s', pickI(SNOOZE, 1)), clip('a', 0)].forEach(load);
     if (!ringAt) { api.toast('Activa la diana y elige días primero'); return settings(); }
     const el = $('mesilla'); el.hidden = false; document.body.style.overflow = 'hidden';
     try { document.documentElement.requestFullscreen?.(); } catch {}
@@ -130,27 +152,27 @@
   function closeMesilla() { stop(); clearInterval(tick); try { wake?.release(); } catch {} try { document.fullscreenElement && document.exitFullscreen(); } catch {} $('mesilla').hidden = true; document.body.style.overflow = ''; }
   function ring(test) {
     clearInterval(tick);
-    const name = (api.name() || '').split(' ')[0];
-    const line = snoozed ? AGAIN[(snoozed - 1) % AGAIN.length] : pick(WAKE);
-    const text = (name && !snoozed ? line.replace(/recluta|soldado|marine/i, m => m + ' ' + name) : line);
+    const wi = snoozed ? (snoozed - 1) % AGAIN.length : pickI(WAKE);
+    const text = snoozed ? AGAIN[wi] : WAKE[wi];
+    const voice = clip(snoozed ? 'a' : 'w', wi);
     const el = test ? $('mesilla') : $('mesilla'); el.hidden = false; document.body.style.overflow = 'hidden';
     el.innerHTML = `<div class="ms-ring"><div class="eyebrow">Toque de diana</div><div class="ms-clock">${new Date().toTimeString().slice(0, 5)}</div>
       <q class="ms-say">${esc(text)}</q>
       <button class="btn gold ms-big" id="msOk">¡A la orden!</button>
       ${test ? '' : '<button class="btn ghost" id="msSnooze">5 minutos más</button>'}</div>`;
-    sequence(text);
+    sequence(text, voice);
     setTimeout(() => { if (playing) stop(); }, 5 * 60000);
     $('msOk').onclick = () => {
       stop();
       if (test) return closeMesilla();
-      say('Así me gusta. Hoy toca ' + api.today() + '.');
-      el.innerHTML = `<div class="ms-ring"><div class="eyebrow">Buenos días</div><q class="ms-say">Así me gusta. Hoy toca ${esc(api.today())}.</q>
+      shout(clip('ok', 0), OK_LINE);
+      el.innerHTML = `<div class="ms-ring"><div class="eyebrow">Buenos días</div><q class="ms-say">${esc(OK_LINE)}</q><p style="color:#C8975A;font-weight:700">Hoy toca ${esc(api.today())}.</p>
         <button class="btn gold ms-big" id="msGo">Ver la instrucción de hoy</button><button class="btn ghost" id="msBack">Seguir en modo mesilla</button></div>`;
       $('msGo').onclick = () => { closeMesilla(); api.onStart(); };
       $('msBack').onclick = () => { snoozed = 0; ringAt = nextRing(cfg(), new Date(Date.now() + 60000)); mesilla(); };
     };
     $('msSnooze')?.addEventListener('click', () => {
-      stop(); snoozed++; const t = pick(SNOOZE, snoozed); say(t);
+      stop(); snoozed++; const si = pickI(SNOOZE, snoozed); const t = SNOOZE[si]; shout(clip('s', si), t);
       ringAt = new Date(Date.now() + 5 * 60000);
       setTimeout(() => { $('mesilla').hidden = false; tick = setInterval(() => { if (!playing) { const now = new Date(); if (now >= ringAt) ring(); else { const c = $('mesilla').querySelector('.ms-clock'); if (c) c.textContent = now.toTimeString().slice(0, 5); } } }, 5000);
         $('mesilla').innerHTML = `<div class="ms-clock">${new Date().toTimeString().slice(0, 5)}</div><div class="ms-next">Vuelvo a las ${ringAt.toTimeString().slice(0, 5)}</div><q class="ms-say">${esc(t)}</q><button class="btn ghost" id="msOut">Salir del modo mesilla</button>`;
