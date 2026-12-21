@@ -6,48 +6,48 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const WAKE = [
-    '¡Arriba, recluta! El sol ya está de servicio y tú todavía no.',
-    '¡En pie, soldado! La cama no te va a hacer más fuerte.',
-    '¡Diana, diana! Fuera de la piltra en tres, dos, uno.',
-    'Buenos días, recluta. Es broma: no son buenos hasta que te levantes.',
-    '¡Arriba! El enemigo no duerme, y la pereza tampoco.',
-    '¡Toque de diana! Quiero esos pies en el suelo ya.',
-    '¿Sigues tumbado? Eso no es descanso, es deserción. ¡Arriba!',
-    '¡Levanta, recluta! Hoy se gana el rango que mereces.',
-    'Atención: la almohada ha sido declarada zona enemiga. ¡Evacúa!',
-    '¡Firmes! Un nuevo día para demostrar de qué pasta estás hecho.',
-    '¡Arriba, marine! Las excusas se quedaron en el sueño.',
-    'El café no se hace solo, soldado. ¡En pie!',
-    '¡Diana! Los campeones madrugan, los demás miran.',
-    '¡Arriba esas sábanas! El Sargento no repite las órdenes.',
-    'Recluta, el día ya ha empezado sin ti. ¡Alcánzalo!',
-    '¡Arriba! Hoy no es un día cualquiera: es tu día de instrucción.',
-    '¡Fuera de la cama! El sudor de hoy es la fuerza de mañana.',
-    '¡A formar, recluta! Cara lavada y mirada al frente.',
-    '¡Despierta! Ni el lobo de Gaun duerme tanto.',
-    '¡En pie, soldado! Agua, desayuno y a por el día.',
-    'Si te duelen las piernas, es que ayer trabajaste. ¡Arriba igualmente!',
-    '¡Diana! Primera orden del día: levantarte. Segunda: no volver a acostarte.',
-    '¡Arriba, recluta! La disciplina empieza en el primer minuto.',
-    'Soldado, tu cuerpo es tu arma. ¡A ponerla a punto!',
-    '¡Levanta! El que madruga entrena, y el que entrena manda.',
-    '¡Arriba! Hoy toca ganarse el rancho.',
-    '¡Toque de diana! Recoge esa cama como si te fuera la vida.',
-    '¡En pie! Que el espejo vea a un soldado, no a un dormilón.',
-    '¡Arriba, recluta! Respira hondo: hoy se conquista algo.',
-    '¡Despierta, marine! Cinco minutos más es como empiezan las derrotas.',
+    '¡Arriba, recluta! ¡Fuera de ese catre! ¡Ya, ya, ya!',
+    '¡En pie! ¡He dicho en pie! ¿Te crees que esto es un hotel?',
+    '¡Diana! ¡Diana! ¡Quiero esos pies en el suelo antes de que acabe de hablar!',
+    '¡Arriba, gusano! ¡La almohada no te va a defender!',
+    '¡Firmes! ¡Mírame cuando te hablo! ¡Cama hecha en dos minutos!',
+    '¡Levanta! ¡El enemigo ya está despierto y tú sigues roncando!',
+    '¡Arriba, marine! ¡Aquí nadie duerme mientras el Sargento está despierto!',
+    '¡Fuera de las sábanas, recluta! ¡Muévete, muévete, muévete!',
+    '¡Toque de diana! ¡El último en levantarse limpia las letrinas!',
+    '¡En pie, soldado! ¡No te he oído! ¡Más alto: señor, sí, señor!',
+    '¡Arriba! ¡Las excusas, al cubo de la basura! ¡Ya!',
+    '¡Despierta, recluta! ¡Hoy no se negocia! ¡Hoy se suda!',
+    '¡A formar! ¡Cara lavada, botas puestas y la vista al frente!',
+    '¡Arriba, holgazán! ¡Ese colchón no te ha ascendido nunca!',
+    '¡Levántate, soldado! ¡Cinco minutos más es como se pierden las guerras!',
+    '¡Diana! ¡Te quiero en pie, vestido y con ganas! ¡En ese orden!',
+    '¡Arriba, recluta! ¡El café no se va a beber solo!',
+    '¡En pie! ¡A esta unidad se viene a ganar, no a dormir!',
+    '¡Fuera del catre! ¡Cuento hasta tres y no voy a llegar al dos!',
+    '¡Arriba, marine! ¡Hoy toca sudar y quiero oírte respirar fuerte!',
+    '¡Despierta! ¡La pereza es el enemigo y tú la estás abrazando!',
+    '¡Toque de diana! ¡Arriba esas sábanas, que no te las pienso hacer yo!',
+    '¡En pie, recluta! ¡Hoy te ganas el rango o te ganas mi cara de enfado!',
+    '¡Arriba! ¡Ni gruñidos, ni quejas, ni bostezos! ¡A la orden y punto!',
+    '¡Levanta, soldado! ¡El día ha empezado sin ti y eso me ofende!',
+    '¡Diana! ¡Primera orden: levantarte! ¡Segunda orden: no volver a la cama!',
+    '¡Arriba, recluta! ¡Quiero ver esa disciplina desde el primer minuto!',
+    '¡En pie! ¡Si te duele algo, es que ayer trabajaste! ¡Arriba igualmente!',
+    '¡Fuera de la piltra, marine! ¡Agua, desayuno y a por el día!',
+    '¡Arriba! ¡Arriba! ¡Arriba! ¡No me hagas subir el volumen!',
   ];
   const SNOOZE = [
-    '¿Cinco minutos más? Concedidos. Pero lo apunto en tu hoja de servicio.',
-    'Cinco minutos, recluta. Ni uno más.',
-    'Te doy cinco minutos. El enemigo no te los daría.',
-    'Cinco minutos de gracia. Luego vuelvo, y vuelvo peor.',
+    '¿Cinco minutos más? ¡Concedidos! ¡Pero lo apunto en tu hoja de servicio!',
+    '¡Cinco minutos, recluta! ¡Ni uno más! ¿Me has oído?',
+    '¿Cinco minutos? ¡El enemigo no te los daría! ¡Yo sí, por esta vez!',
+    '¡Cinco minutos de gracia! ¡Luego vuelvo, y vuelvo peor!',
   ];
-  const AGAIN = ['¡Se acabó la prórroga, recluta! ¡Arriba!', '¡Ya está bien de sábanas, soldado!', '¡Segundo aviso! El tercero no lo quieres oír.'];
+  const AGAIN = [ '¡Se acabó la prórroga, recluta! ¡Arriba, ya!', '¡Ya está bien de sábanas, soldado! ¡En pie!', '¡Segundo aviso! ¡El tercero no lo quieres oír! ¡Arriba!',  ];
   const dayNo = () => { const d = new Date(); return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5); };
   const pickI = (list, salt = 0) => (dayNo() * 7 + salt) % list.length;
   const pick = (list, salt = 0) => list[pickI(list, salt)];
-  const OK_LINE = '¡Así me gusta, soldado! ¡A por la instrucción de hoy!';
+  const OK_LINE = '¡Así me gusta, soldado! ¡A por la instrucción de hoy! ¡Rompan filas!';
   // Audios grabados: corneta de verdad (muestras de trompeta) y la voz del Sargento a grito
   const BUF = {};
   const BASE = (document.currentScript && document.currentScript.src || location.href).replace(/[^/]*$/, '') + 'audio/';
@@ -63,6 +63,12 @@
     const s = ac.createBufferSource(); s.buffer = buf; s.connect(master); s.onended = () => cb && cb(); s.start(); cur = s; return s;
   }
   let cur = null;
+  // Voces grabadas por el usuario (se guardan solo en este móvil)
+  const idb = () => new Promise((ok, ko) => { const r = indexedDB.open('instruccion-diana', 1); r.onupgradeneeded = () => r.result.createObjectStore('voz', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+  async function myClips() { try { const db = await idb(); return await new Promise(ok => { const q = db.transaction('voz').objectStore('voz').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => ok([]); }); } catch { return []; } }
+  async function saveClip(c) { const db = await idb(); await new Promise(ok => { const t = db.transaction('voz', 'readwrite'); t.objectStore('voz').put(c); t.oncomplete = ok; }); }
+  async function delClip(id) { const db = await idb(); await new Promise(ok => { const t = db.transaction('voz', 'readwrite'); t.objectStore('voz').delete(id); t.oncomplete = ok; }); }
+  async function loadClip(c) { try { const a = await c.blob.arrayBuffer(); return await new Promise((ok, ko) => ac.decodeAudioData(a, ok, ko)); } catch { return null; } }
 
   // ------------------------------------------------ corneta (sintetizada: corneta natural en Do, sin pistones)
   let ac = null, master = null, playing = false, loopT = null;
@@ -104,7 +110,9 @@
   }
   async function sequence(text, voice) {
     playing = true; if (!ac) unlock();
-    const [horn, v] = await Promise.all([load('corneta'), voice ? load(voice) : null]);
+    const mine = await myClips();
+    const own = !snoozed && mine.length ? mine[dayNo() % mine.length] : null;
+    const [horn, v] = await Promise.all([load('corneta'), own ? loadClip(own) : voice ? load(voice) : null]);
     const hornThen = cb => horn ? playBuf(horn, cb) : (loopT = setTimeout(cb, bugle(1) + 300));
     const speak = cb => v ? playBuf(v, cb) : say(text, cb);
     (function step() {
@@ -189,7 +197,31 @@
       <div class="field"><label for="dTime">Hora</label><input id="dTime" type="time" value="${esc(c.time)}"></div>
       <div class="field"><label>Días</label><div class="chips" id="dDays">${DAYS.map((d, i) => `<button type="button" class="chip${c.days.includes(i) ? ' on' : ''}" data-d="${i}" aria-pressed="${c.days.includes(i)}">${d}</button>`).join('')}</div></div>
       <div class="note">Para que suene, por la noche pulsa «Modo mesilla» y deja el móvil enchufado con Instrucción abierta. Con el móvil bloqueado o la app cerrada una web no puede sonar.</div>
-      <div class="actions"><button class="btn primary" id="dSave">Guardar</button><button class="btn ghost" id="dTest">Probar diana</button></div>`);
+      <div class="actions"><button class="btn primary" id="dSave">Guardar</button><button class="btn ghost" id="dTest">Probar diana</button></div>
+      <div class="field" style="border-top:1px solid var(--line);padding-top:14px"><label>Tu propio Sargento</label>
+        <p class="soft small">Graba a alguien gritando órdenes de verdad (tú, un amigo…). Si hay grabaciones, la diana usa una distinta cada día en lugar de la voz del Sargento. Se guardan solo en este móvil.</p>
+        <div id="dClips" class="exlist"></div>
+        <button class="btn gold" id="dRec">🎙 Grabar una orden</button></div>`);
+    const paintClips = async () => {
+      const L = await myClips(); const box = b.querySelector('#dClips'); if (!box) return;
+      box.innerHTML = L.length ? L.map((c, i) => `<li><span>Orden ${i + 1} · ${Math.round(c.secs || 0)} s</span><span><button class="btn link" data-play="${c.id}">Oír</button> · <button class="btn link" data-del="${c.id}">Borrar</button></span></li>`).join('') : '<li><span class="soft">Aún no hay grabaciones.</span></li>';
+      box.querySelectorAll('[data-play]').forEach(x => x.onclick = async () => { unlock(); const c = L.find(z => z.id === x.dataset.play); playBuf(await loadClip(c)); });
+      box.querySelectorAll('[data-del]').forEach(x => x.onclick = async () => { await delClip(x.dataset.del); paintClips(); });
+    };
+    paintClips();
+    let rec = null, t0 = 0;
+    b.querySelector('#dRec').onclick = async () => {
+      const btn = b.querySelector('#dRec');
+      if (rec) { rec.stop(); return; }
+      try {
+        const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        const parts = []; rec = new MediaRecorder(st); rec.ondataavailable = e => parts.push(e.data);
+        rec.onstop = async () => { st.getTracks().forEach(x => x.stop()); const blob = new Blob(parts, { type: rec.mimeType || 'audio/webm' }); const secs = (Date.now() - t0) / 1000; rec = null; btn.textContent = '🎙 Grabar otra orden';
+          if (secs > 0.6) { await saveClip({ id: Date.now().toString(36), blob, secs, at: Date.now() }); api.toast('Orden guardada ✓'); } paintClips(); };
+        t0 = Date.now(); rec.start(); btn.textContent = '⏹ Parar (grabando…)';
+        setTimeout(() => rec && rec.state === 'recording' && rec.stop(), 15000);
+      } catch { api.toast('No se pudo usar el micrófono'); }
+    };
     b.querySelector('#dDays').onclick = e => { const x = e.target.closest('.chip'); if (!x) return; x.classList.toggle('on'); x.setAttribute('aria-pressed', x.classList.contains('on')); };
     b.querySelector('#dSave').onclick = () => {
       const days = [...b.querySelectorAll('#dDays .chip.on')].map(x => +x.dataset.d);

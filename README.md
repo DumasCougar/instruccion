@@ -7,5 +7,5 @@ Entrenador personal de la familia Trinchera. Web instalable (Android e iPhone): 
 - Demo sin servidor: abrir con `?demo`.
 
 ## Créditos de sonido
-- Corneta de la diana hecha con muestras de trompeta de tonejs-instruments (licencia MIT, muestras originales de la Philharmonia Orchestra).
+- Toque de diana: «Reveille» interpretado por el Sgt. Codie Lynn Williams, U.S. Marine Corps (Marine Barracks Washington). Obra del Gobierno de EE. UU., dominio público (Wikimedia Commons, File:Reveille.ogg).
 - Voz del Sargento generada con Piper TTS, voz es_ES «davefx».
