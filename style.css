@@ -145,6 +145,15 @@ input[type=checkbox]{accent-color:var(--navy)}
 .mesilla .ms-say{quotes:"«" "»";font-size:22px;font-weight:700;line-height:1.35;color:#fff}
 .mesilla .ms-big{min-height:72px;font-size:22px;padding:0 36px;width:100%}
 .mesilla .eyebrow{color:#C8975A}
+/* Modo mesilla al mínimo de brillo (0.7.8): fondo negro puro, reloj rojo muy tenue, lo demás oculto hasta tocar */
+.mesilla.dim{background:#000;cursor:pointer}
+.mesilla.dim .ms-clock{color:#4a1408;font-weight:600;transform:translate(var(--dx,0),var(--dy,0));transition:color .4s}
+.mesilla.dim .ms-next,.mesilla.dim .ms-tip,.mesilla.dim .ms-say,.mesilla.dim .btn{opacity:0;pointer-events:none;transition:opacity .4s}
+.mesilla.dim.peek .ms-clock{color:#8a2a14;transform:none}
+.mesilla.dim.peek .ms-next{opacity:.45;color:#7a5a30}
+.mesilla.dim.peek .ms-tip{opacity:.35}
+.mesilla.dim.peek .ms-say{opacity:.35;color:#8f98b3}
+.mesilla.dim.peek .btn{opacity:.5;pointer-events:auto;color:#8f98b3;border-color:#2a2a2a}
 
 /* ===== Familia Trinchera · botones: en una línea; si son muchos, más pequeños y en dos líneas ===== */
 .actions:not(:has(>div,>p,>label,>input,>select,>textarea,>ul)){display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;align-items:stretch}

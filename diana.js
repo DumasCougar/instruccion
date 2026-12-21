@@ -135,7 +135,7 @@
     unlock(); keepAwake(); snoozed = 0; ringAt = nextRing();
     ['corneta', clip('w', pickI(WAKE)), clip('ok', 0), clip('s', pickI(SNOOZE, 1)), clip('a', 0)].forEach(load);
     if (!ringAt) { api.toast('Activa la diana y elige días primero'); return settings(true); }
-    const el = $('mesilla'); el.hidden = false; document.body.style.overflow = 'hidden';
+    const el = $('mesilla'); el.hidden = false; document.body.style.overflow = 'hidden'; dim(el);
     try { document.documentElement.requestFullscreen?.(); } catch {}
     const draw = () => {
       const now = new Date();
@@ -146,11 +146,19 @@
       $('msOut').onclick = closeMesilla;
       if (now >= ringAt) ring();
     };
-    draw(); clearInterval(tick); tick = setInterval(() => { if (!playing) draw(); }, 5000);
+    draw(); clearInterval(tick); tick = setInterval(() => { if (!playing) { draw(); if (new Date().getSeconds() < 5) dim(el); } }, 5000);
   }
-  function closeMesilla() { stop(); clearInterval(tick); try { wake?.release(); } catch {} try { document.fullscreenElement && document.exitFullscreen(); } catch {} $('mesilla').hidden = true; document.body.style.overflow = ''; }
+  // Pantalla al mínimo: negro, reloj tenue y nada más. Al tocarla se ve unos segundos para poder salir.
+  let peekT = 0;
+  function dim(el) {
+    el.classList.add('dim'); el.classList.remove('peek');
+    el.onclick = e => { if (!el.classList.contains('dim') || e.target.closest('button')) return; el.classList.add('peek'); clearTimeout(peekT); peekT = setTimeout(() => el.classList.remove('peek'), 6000); };
+    // el reloj se mueve un poco cada minuto para no marcar la pantalla
+    el.style.setProperty('--dx', (Math.random() * 30 - 15).toFixed(0) + 'px'); el.style.setProperty('--dy', (Math.random() * 60 - 30).toFixed(0) + 'px');
+  }
+  function closeMesilla() { $('mesilla').classList.remove('dim', 'peek'); stop(); clearInterval(tick); try { wake?.release(); } catch {} try { document.fullscreenElement && document.exitFullscreen(); } catch {} $('mesilla').hidden = true; document.body.style.overflow = ''; }
   function ring(test) {
-    clearInterval(tick);
+    clearInterval(tick); $('mesilla').classList.remove('dim', 'peek');
     const wi = snoozed ? (snoozed - 1) % AGAIN.length : pickI(WAKE);
     const text = snoozed ? AGAIN[wi] : WAKE[wi];
     const voice = clip(snoozed ? 'a' : 'w', wi);
@@ -174,7 +182,7 @@
       stop(); snoozed++; const si = pickI(SNOOZE, snoozed); const t = SNOOZE[si]; shout(clip('s', si), t);
       ringAt = new Date(Date.now() + 5 * 60000);
       setTimeout(() => { $('mesilla').hidden = false; tick = setInterval(() => { if (!playing) { const now = new Date(); if (now >= ringAt) ring(); else { const c = $('mesilla').querySelector('.ms-clock'); if (c) c.textContent = now.toTimeString().slice(0, 5); } } }, 5000);
-        $('mesilla').innerHTML = `<div class="ms-clock">${new Date().toTimeString().slice(0, 5)}</div><div class="ms-next">Vuelvo a las ${ringAt.toTimeString().slice(0, 5)}</div><q class="ms-say">${esc(t)}</q><button class="btn ghost" id="msOut">Salir del modo mesilla</button>`;
+        dim($('mesilla')); $('mesilla').innerHTML = `<div class="ms-clock">${new Date().toTimeString().slice(0, 5)}</div><div class="ms-next">Vuelvo a las ${ringAt.toTimeString().slice(0, 5)}</div><q class="ms-say">${esc(t)}</q><button class="btn ghost" id="msOut">Salir del modo mesilla</button>`;
         $('msOut').onclick = closeMesilla; }, 200);
     });
   }
