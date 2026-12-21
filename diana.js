@@ -6,44 +6,23 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const WAKE = [
-    '¡Arriba, recluta! ¡Fuera de ese catre! ¡Ya, ya, ya!',
-    '¡En pie! ¡He dicho en pie! ¿Te crees que esto es un hotel?',
-    '¡Diana! ¡Diana! ¡Quiero esos pies en el suelo antes de que acabe de hablar!',
-    '¡Arriba, gusano! ¡La almohada no te va a defender!',
+    '¡En pie, soldado! ¡En pie! ¡Vamos! ¿Cuántas veces quieres que te lo diga?',
+    '¡Arriba, recluta! ¡Arriba! ¡Fuera de ese catre! ¡Ya, ya, ya!',
+    '¡Diana! ¡Diana! ¡Quiero esos pies en el suelo! ¡Ahora!',
+    '¿Sigues ahí tumbado? ¿Te crees que esto es un hotel? ¡En pie!',
+    '¡Arriba, gusano! ¡La almohada no te va a salvar! ¡Muévete!',
     '¡Firmes! ¡Mírame cuando te hablo! ¡Cama hecha en dos minutos!',
-    '¡Levanta! ¡El enemigo ya está despierto y tú sigues roncando!',
-    '¡Arriba, marine! ¡Aquí nadie duerme mientras el Sargento está despierto!',
-    '¡Fuera de las sábanas, recluta! ¡Muévete, muévete, muévete!',
-    '¡Toque de diana! ¡El último en levantarse limpia las letrinas!',
-    '¡En pie, soldado! ¡No te he oído! ¡Más alto: señor, sí, señor!',
-    '¡Arriba! ¡Las excusas, al cubo de la basura! ¡Ya!',
-    '¡Despierta, recluta! ¡Hoy no se negocia! ¡Hoy se suda!',
-    '¡A formar! ¡Cara lavada, botas puestas y la vista al frente!',
-    '¡Arriba, holgazán! ¡Ese colchón no te ha ascendido nunca!',
-    '¡Levántate, soldado! ¡Cinco minutos más es como se pierden las guerras!',
-    '¡Diana! ¡Te quiero en pie, vestido y con ganas! ¡En ese orden!',
-    '¡Arriba, recluta! ¡El café no se va a beber solo!',
-    '¡En pie! ¡A esta unidad se viene a ganar, no a dormir!',
-    '¡Fuera del catre! ¡Cuento hasta tres y no voy a llegar al dos!',
-    '¡Arriba, marine! ¡Hoy toca sudar y quiero oírte respirar fuerte!',
-    '¡Despierta! ¡La pereza es el enemigo y tú la estás abrazando!',
-    '¡Toque de diana! ¡Arriba esas sábanas, que no te las pienso hacer yo!',
-    '¡En pie, recluta! ¡Hoy te ganas el rango o te ganas mi cara de enfado!',
-    '¡Arriba! ¡Ni gruñidos, ni quejas, ni bostezos! ¡A la orden y punto!',
-    '¡Levanta, soldado! ¡El día ha empezado sin ti y eso me ofende!',
-    '¡Diana! ¡Primera orden: levantarte! ¡Segunda orden: no volver a la cama!',
-    '¡Arriba, recluta! ¡Quiero ver esa disciplina desde el primer minuto!',
-    '¡En pie! ¡Si te duele algo, es que ayer trabajaste! ¡Arriba igualmente!',
-    '¡Fuera de la piltra, marine! ¡Agua, desayuno y a por el día!',
+    '¡Cuento hasta tres! ¡Uno! ¡Dos! ¡Arriba, he dicho!',
+    '¡No te he oído, soldado! ¡Más alto! ¡Señor, sí, señor!',
+    '¡El enemigo ya está despierto! ¿Y tú qué haces? ¡En pie!',
     '¡Arriba! ¡Arriba! ¡Arriba! ¡No me hagas subir el volumen!',
+    '¡Fuera de las sábanas, recluta! ¡Hoy se suda, no se duerme!',
+    '¡A formar! ¡Cara lavada, botas puestas y la vista al frente!',
   ];
   const SNOOZE = [
-    '¿Cinco minutos más? ¡Concedidos! ¡Pero lo apunto en tu hoja de servicio!',
-    '¡Cinco minutos, recluta! ¡Ni uno más! ¿Me has oído?',
-    '¿Cinco minutos? ¡El enemigo no te los daría! ¡Yo sí, por esta vez!',
-    '¡Cinco minutos de gracia! ¡Luego vuelvo, y vuelvo peor!',
+    '¿Cinco minutos? ¡Cinco! ¡Ni uno más! ¿Me has oído?',
   ];
-  const AGAIN = [ '¡Se acabó la prórroga, recluta! ¡Arriba, ya!', '¡Ya está bien de sábanas, soldado! ¡En pie!', '¡Segundo aviso! ¡El tercero no lo quieres oír! ¡Arriba!',  ];
+  const AGAIN = [ '¡Se acabó la prórroga! ¡Arriba ya, o vas a correr el doble!',  ];
   const dayNo = () => { const d = new Date(); return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5); };
   const pickI = (list, salt = 0) => (dayNo() * 7 + salt) % list.length;
   const pick = (list, salt = 0) => list[pickI(list, salt)];
