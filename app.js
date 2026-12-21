@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.4.1';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -180,7 +180,7 @@ const GYM = {
 };
 
 // ------------------------------------------------------------------ datos del usuario
-let D = null; let userName = '';
+let D = null; let userName = ''; let isAdmin = store.get('admin', false);
 const blank = () => ({ v: 1, updatedAt: 0, profile: null, levels: {}, bonus: {}, week: null, log: [], weights: [], records: {}, gym: { table: 'A', custom: [], loads: {} }, rancho: null, alarm: null });
 const dataKey = () => 'data.' + (session?.user?.id || 'x');
 let saveT = null, saving = false;
@@ -712,23 +712,39 @@ function viewProgress() {
 $('meBtn').onclick = () => {
   const b = openSheet(`<h2>${esc(userName || 'Mi cuenta')}</h2><p class="soft">${esc(session?.user?.email || '')}</p>
     <button class="btn ghost wide" id="mProf">Mi perfil y cuestionario</button>
+    ${isAdmin ? '<button class="btn primary wide" id="mAdmin">👥 Usuarios</button>' : ''}
     <button class="btn ghost wide" id="mDiana">🎺 Diana (despertador)</button>
     <button class="btn ghost wide" id="mVoice">Voz del Sargento: ${D?.profile?.voice === false ? 'apagada' : 'encendida'}</button>
     <div class="actions"><a class="btn gold" href="${RANCHO_URL}" target="_blank" rel="noopener">Rancho</a><a class="btn gold" href="${AVANZADA_URL}" target="_blank" rel="noopener">Avanzada</a></div>
     <button class="btn ghost wide" id="mOut">Salir</button><p class="ver">Instrucción · versión ${APP_VERSION}${DEMO ? ' · DEMO' : ''}</p>`);
   b.querySelector('#mProf').onclick = () => { closeSheet(); onboarding(true); };
+  b.querySelector('#mAdmin')?.addEventListener('click', () => { closeSheet(); usersPanel(); });
   b.querySelector('#mDiana').onclick = () => { closeSheet(); if (D?.profile) Diana.settings(); };
   b.querySelector('#mVoice').onclick = () => { if (D.profile) { D.profile.voice = D.profile.voice === false; save(); } closeSheet(); toast('Voz ' + (D.profile?.voice === false ? 'apagada' : 'encendida')); };
   b.querySelector('#mOut').onclick = () => { closeSheet(); logout(); };
 };
+// Panel común de usuarios de la familia (el mismo que en Avanzada y Rancho)
+function usersPanel() {
+  if (document.getElementById('usersFrame')) return;
+  const f = document.createElement('iframe');
+  f.id = 'usersFrame'; f.src = 'https://dumascougar.github.io/rancho/usuarios.html?app=instruccion&v=' + APP_VERSION; f.title = 'Usuarios';
+  f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:95;background:#F6F4EE';
+  document.body.appendChild(f); document.body.style.overflow = 'hidden';
+}
+addEventListener('message', e => {
+  if (e.origin !== location.origin) return;
+  session = store.get('session', session);   // el panel puede haber renovado la sesión
+  if (e.data?.type === 'usuarios-close') { document.getElementById('usersFrame')?.remove(); document.body.style.overflow = ''; }
+});
 $('lVer').textContent = 'Versión ' + APP_VERSION + (DEMO ? ' · DEMO' : '');
 function showLogin(msg) { closeSheet(); $('app').hidden = true; $('login').hidden = false; $('lMsg').textContent = msg || ''; }
-function logout(msg) { const s = session; session = null; store.set('session', null); D = null; if (s && !DEMO) cloud.logout(s.access_token); showLogin(msg); }
+function logout(msg) { const s = session; session = null; store.set('session', null); isAdmin = false; store.set('admin', false); D = null; if (s && !DEMO) cloud.logout(s.access_token); showLogin(msg); }
 async function checkAccess() {
   const st = await cloud.rpc('apps_status').catch(() => null);
   if (!st) return true; // sin conexión: se deja entrar con lo guardado
   if (st.prueba_terminada) throw new Error('Tu prueba de 30 días ha terminado. El administrador ya está avisado.');
   const me = await cloud.rpc('rancho_me').catch(() => null);
+  isAdmin = !!me?.admin; store.set('admin', isAdmin);
   if (st.avanzada || st.rancho || me?.admin) { userName = me?.name || userName; return true; }
   throw new Error('Tu cuenta necesita Avanzada o Rancho activos para entrar en Instrucción.');
 }
