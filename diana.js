@@ -134,7 +134,7 @@
   function mesilla() {
     unlock(); keepAwake(); snoozed = 0; ringAt = nextRing();
     ['corneta', clip('w', pickI(WAKE)), clip('ok', 0), clip('s', pickI(SNOOZE, 1)), clip('a', 0)].forEach(load);
-    if (!ringAt) { api.toast('Activa la diana y elige días primero'); return settings(); }
+    if (!ringAt) { api.toast('Activa la diana y elige días primero'); return settings(true); }
     const el = $('mesilla'); el.hidden = false; document.body.style.overflow = 'hidden';
     try { document.documentElement.requestFullscreen?.(); } catch {}
     const draw = () => {
@@ -180,8 +180,8 @@
   }
 
   // ------------------------------------------------ ajustes
-  function settings() {
-    const c = cfg();
+  function settings(turnOn) {
+    const c = Object.assign({}, cfg()); if (turnOn === true) c.on = true;   // al activarla, la casilla ya viene marcada
     const b = api.sheet(`<div class="eyebrow">Diana del Sargento</div><h2>Despertador</h2>
       <p class="soft">Toque de corneta y el Sargento te despierta con una frase distinta cada día.</p>
       <div class="between"><label for="dOn">Diana activada</label><input id="dOn" type="checkbox" ${c.on ? 'checked' : ''} style="width:26px;min-height:26px"></div>
@@ -225,8 +225,8 @@
     const c = cfg(), n = nextRing(c);
     return `<div class="card"><div class="between"><div><div class="eyebrow">Diana</div><h2>${c.on ? esc(fmtNext(n)) : 'Despertador apagado'}</h2></div><span class="pill gold">🎺</span></div>
       <p class="soft small">${c.on ? 'Toque de corneta y la voz del Sargento. Por la noche, deja el móvil en modo mesilla.' : 'Que te despierte el Sargento con toque de diana.'}</p>
-      <div class="actions">${c.on ? '<button class="btn primary" id="dMes">Modo mesilla</button>' : ''}<button class="btn ghost" id="dSet">${c.on ? 'Ajustar' : 'Activar diana'}</button></div></div>`;
+      <div class="actions"><button class="btn primary" id="dMes">Modo mesilla</button><button class="btn ghost" id="dSet">${c.on ? 'Ajustar' : 'Activar diana'}</button></div></div>`;
   }
-  function wire() { $('dMes')?.addEventListener('click', mesilla); $('dSet')?.addEventListener('click', settings); }
+  function wire() { $('dMes')?.addEventListener('click', () => cfg().on ? mesilla() : settings(true)); $('dSet')?.addEventListener('click', () => settings(!cfg().on)); }
   window.Diana = { init(a) { api = a; }, card, wire, settings, mesilla, ring };
 })();

@@ -41,7 +41,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);border-col
 .brand b{font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:15px}
 .avatar{width:40px;height:40px;border-radius:50%;border:0;background:var(--navy);color:#fff;font-weight:700;font-size:14px}
 main{max-width:640px;margin:0 auto;padding:18px 16px calc(100px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px;outline:none}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;font-size:12px;font-weight:600;color:var(--soft)}
 .tabs svg{width:24px;height:24px;fill:currentColor}
 .tabs button.on{color:var(--navy)}
@@ -88,8 +88,8 @@ main{max-width:640px;margin:0 auto;padding:18px 16px calc(100px + env(safe-area-
 .ico.done{background:var(--navy);color:var(--gold)}
 
 /* hojas */
-.sheet{position:fixed;inset:0;z-index:40;background:rgba(7,18,48,.4);display:flex;align-items:flex-end;justify-content:center}
-.sheet-card{position:relative;width:100%;max-width:640px;max-height:92vh;overflow:auto;background:#fff;border-radius:20px 20px 0 0;padding:24px 18px calc(24px + env(safe-area-inset-bottom))}
+.sheet{position:fixed;inset:0 0 calc(62px + env(safe-area-inset-bottom)) 0;z-index:40;background:rgba(7,18,48,.4);display:flex;align-items:flex-end;justify-content:center}
+.sheet-card{position:relative;width:100%;max-width:640px;max-height:calc(100% - 24px);overflow:auto;background:#fff;border-radius:20px 20px 0 0;padding:24px 18px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(7,18,48,.12)}
 .x{position:absolute;top:10px;right:12px;width:40px;height:40px;border:0;background:#F1EEE6;border-radius:50%;font-size:22px}
 #sheetBody{display:flex;flex-direction:column;gap:14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}

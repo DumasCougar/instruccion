@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.7.6';
+const APP_VERSION = '0.7.7';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -408,7 +408,28 @@ function healthNote() {
 
 // ------------------------------------------------------------------ vistas
 let tab = store.get('tab', 'hoy');
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; store.set('tab', tab); render(); window.scrollTo(0, 0); });
+let tabHist = [];
+function goTab(t, fromBack) {
+  closeSheet();
+  if (t !== tab && !fromBack) tabHist.push(tab);
+  tab = t; store.set('tab', tab); render(); window.scrollTo(0, 0);
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => goTab(b.dataset.tab));
+// Botón «atrás» del móvil: cierra lo abierto o vuelve a la pantalla anterior, sin salirse de la app
+let backArmed = 0;
+function armBack() { try { if (!history.state?.ins) history.pushState({ ins: 1 }, ''); } catch {} }
+window.addEventListener('popstate', () => {
+  let handled = true;
+  if (!$('player').hidden) { if (confirm('¿Salir de la sesión? Se perderá el progreso de hoy.')) closePlayer(); }
+  else if (!$('sheet').hidden) closeSheet();
+  else if (document.getElementById('mesilla') && !$('mesilla').hidden) { /* en modo mesilla no se sale con atrás */ }
+  else if (tabHist.length) goTab(tabHist.pop(), true);
+  else if (tab !== 'hoy') goTab('hoy', true);
+  else if (Date.now() - backArmed > 2500) { backArmed = Date.now(); toast('Pulsa otra vez atrás para salir'); }
+  else handled = false;
+  if (handled) armBack();
+});
+armBack();
 function render() {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $('meBtn').textContent = (userName || session?.user?.email || '?').trim().slice(0, 2).toUpperCase();
@@ -501,7 +522,7 @@ function saveActivity(kind, min, km, d) {
 }
 // Marcha o bici: se abre Avanzada grabando (la app de Android si está instalada; si no, la web)
 function goAvanzada(kind, d) {
-  const day = d?.date || todayIso();
+  const day = d?.date && d.date <= todayIso() ? d.date : todayIso();
   const web = AVANZADA_URL + '?instruccion=' + kind + '&d=' + day;
   store.set('waitAvz', Date.now());
   if (/android/i.test(navigator.userAgent)) {
@@ -569,8 +590,8 @@ function viewWeek() {
 function dayDetail(d, i) {
   if (d.kind !== 'train') {
     const b = openSheet(`<div class="eyebrow">${DAYS_L[i]} ${+d.date.slice(8)}</div><h2>${esc(dayLabel(d))}</h2>
-      <p class="soft">${d.kind === 'walk' ? 'Caminata de 45 minutos o más. Ese día, pulsa «Empezar con Avanzada»: graba la ruta con el reloj y se apunta aquí sola.' : d.kind === 'run' ? esc(buildFlow('run').title + ': ' + buildFlow('run').sub) : d.kind === 'rest' ? 'Día de descanso. Puedes estirar o dar un paseo tranquilo.' : esc(KINDS[d.kind].sub)}</p>
-      <div class="actions">${['walk', 'bike'].includes(d.kind) && !d.done && d.date <= todayIso() ? '<button class="btn primary" id="ag">Empezar con Avanzada</button><button class="btn ghost" id="w">Ya la hice</button>' : ''}${['yoga', 'stretch', 'run'].includes(d.kind) ? '<button class="btn primary" id="go">Empezar</button>' : ''}</div>
+      <p class="soft">${d.kind === 'walk' ? 'Caminata de 45 minutos o más. Pulsa «Empezar con Avanzada»: se abre Avanzada, graba la ruta con el reloj y, al terminar, se apunta aquí sola.' : d.kind === 'bike' ? 'Salida de 45 a 90 minutos. Pulsa «Empezar con Avanzada»: graba la salida con el reloj y, al terminar, se apunta aquí sola.' : d.kind === 'run' ? esc(buildFlow('run').title + ': ' + buildFlow('run').sub) : d.kind === 'rest' ? 'Día de descanso. Puedes estirar o dar un paseo tranquilo.' : esc(KINDS[d.kind].sub)}</p>
+      <div class="actions">${['walk', 'bike'].includes(d.kind) && !d.done ? '<button class="btn primary" id="ag">Empezar con Avanzada</button>' + (d.date <= todayIso() ? '<button class="btn ghost" id="w">Ya la hice</button>' : '') : ''}${['yoga', 'stretch', 'run'].includes(d.kind) ? '<button class="btn primary" id="go">Empezar</button>' : ''}</div>
       <label>Cambiar este día por</label>
       <div class="chips">${[['train', 'Instrucción'], ['walk', 'Marcha'], ['run', 'Carrera'], ['bike', 'Bici'], ['yoga', 'Yoga'], ['stretch', 'Estiramientos'], ['rest', 'Descanso']].filter(([k]) => k !== d.kind).map(([k, v]) => `<button class="chip" data-k="${k}">${v}</button>`).join('')}</div>`);
     b.querySelector('#w')?.addEventListener('click', () => { closeSheet(); logActivitySheet(d.kind, d); });
