@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.7.4';
+const APP_VERSION = '0.7.5';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -428,7 +428,7 @@ function viewToday() {
     main = `<div class="card navy">${sarge(msg)}</div>
       <div class="card"><div class="between"><div><div class="eyebrow">Hoy · ${esc(s.title)}</div><h2>${esc(s.sub)}</h2></div>${d.done ? '<span class="pill ok">Hecho ✓</span>' : `<span class="pill gold">${Math.round(s.secs / 60)} min</span>`}</div>
       <p class="soft small">${s.mode === 'circuit' ? `Circuito: ${s.rounds} rondas de ${s.P.work} s de trabajo y ${s.P.rest} s de descanso.` : `${s.sets} series de cada ejercicio, ${s.P.rest} s de descanso entre series.`}</p>
-      <ul class="exlist">${s.exs.map(x => `<li><span>${esc(x.n)}</span><span>${x.r ? (s.mode === 'circuit' ? s.P.work + ' s' : x.r + ' reps') : (s.mode === 'circuit' ? s.P.work : x.t) + ' s'}</span></li>`).join('')}</ul>
+      <ul class="exlist">${s.exs.map(x => `<li><i class="exa" data-n="${esc(x.n)}"></i><span>${esc(x.n)}</span><span>${x.r ? (s.mode === 'circuit' ? s.P.work + ' s' : x.r + ' reps') : (s.mode === 'circuit' ? s.P.work : x.t) + ' s'}</span></li>`).join('')}</ul>
       <button class="btn ${d.done ? 'ghost' : 'primary'} wide" id="goTrain">${d.done ? 'Repetir la sesión' : 'Empezar la instrucción'}</button></div>`;
   } else if (d.kind === 'walk') {
     main = `<div class="card navy">${sarge(d.done ? 'Marcha cumplida. Las piernas lo agradecerán mañana.' : 'Hoy toca marcha. Mínimo 45 minutos a buen paso, y si es por el monte, mejor.')}</div>
@@ -469,6 +469,7 @@ function viewToday() {
       <p class="soft small">Pronto Rancho te preguntará si quieres los menús acordes a Instrucción.</p>
       <div class="actions"><a class="btn gold" href="${RANCHO_URL}" target="_blank" rel="noopener">Abrir Rancho</a>${t ? '' : '<button class="btn ghost" id="toProf">Completar perfil</button>'}</div></div>`;
   $('goTrain')?.addEventListener('click', () => startSession(d.variant, d));
+  mountAnims($('view'));
   $('goFlow')?.addEventListener('click', () => startSession(d.kind, d));
   wireBike(d);
   $('walkDone')?.addEventListener('click', () => logWalk(d));
@@ -532,13 +533,21 @@ function dayDetail(d, i) {
   }
   const s = buildSession(d.variant);
   const b = openSheet(`<div class="eyebrow">${DAYS_L[i]} ${+d.date.slice(8)} · ${Math.round(s.secs / 60)} min</div><h2>${esc(s.title)}: ${esc(s.sub)}</h2>
-    <ul class="exlist">${s.exs.map(x => `<li><span><b>${esc(x.n)}</b><br><small class="soft">${esc(x.d)}</small></span><span>${x.r ? x.r + ' reps' : x.t + ' s'}</span></li>`).join('')}</ul>
-    <div class="actions"><button class="btn primary" id="go">Empezar</button><button class="btn ghost" id="sw">Cambiar a ${d.variant === 'A' ? 'B' : 'A'}</button><button class="btn ghost" id="rest">Pasar a descanso</button></div>
+    ${['A', 'B'].includes(d.variant) ? `<p class="abnote">Hay dos instrucciones y se van alternando para que cada músculo descanse: la <b>A</b> trabaja piernas, empuje y core; la <b>B</b>, cadera, espalda y core. Hoy toca la <b>${d.variant}</b>.</p>` : ''}
+    <ul class="exlist">${s.exs.map(x => `<li><i class="exa" data-n="${esc(x.n)}"></i><span><b>${esc(x.n)}</b><br><small class="soft">${esc(x.d)}</small></span><span>${x.r ? x.r + ' reps' : x.t + ' s'}</span></li>`).join('')}</ul>
+    <div class="actions"><button class="btn primary" id="go">Empezar</button>${['A', 'B'].includes(d.variant) ? `<button class="btn ghost" id="sw">Hacer la ${d.variant === 'A' ? 'B' : 'A'}</button>` : ''}<button class="btn ghost" id="rest">Descansar</button></div>
     <label>O cambiar este día por</label><div class="chips">${[['walk', 'Marcha'], ['run', 'Carrera'], ['bike', 'Bici'], ['yoga', 'Yoga'], ['stretch', 'Estiramientos']].map(([k, v]) => `<button class="chip" data-k="${k}">${v}</button>`).join('')}</div>`);
   b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => { d.kind = x.dataset.k; save(); closeSheet(); render(); });
   b.querySelector('#go').onclick = () => { closeSheet(); startSession(d.variant, d); };
-  b.querySelector('#sw').onclick = () => { d.variant = d.variant === 'A' ? 'B' : 'A'; save(); closeSheet(); render(); };
+  mountAnims(b);
+  b.querySelector('#sw')?.addEventListener('click', () => { d.variant = d.variant === 'A' ? 'B' : 'A'; save(); closeSheet(); render(); });
   b.querySelector('#rest').onclick = () => { d.kind = 'rest'; save(); closeSheet(); render(); };
+}
+
+// animaciones de los ejercicios (anim.js)
+function mountAnims(root) {
+  if (!window.ExAnim) return;
+  root.querySelectorAll('.exa[data-n]').forEach(x => { if (!ExAnim.has(x.dataset.n)) { x.remove(); return; } x.replaceChildren(ExAnim.make(x.dataset.n).el); });
 }
 
 // ------------------------------------------------------------------ sesión guiada
@@ -548,9 +557,35 @@ function beep(f = 880, ms = 140) {
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); const o = audio.createOscillator(), g = audio.createGain();
     o.frequency.value = f; o.connect(g); g.connect(audio.destination); g.gain.setValueAtTime(.18, audio.currentTime); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + ms / 1000); o.start(); o.stop(audio.currentTime + ms / 1000); } catch {}
 }
-function say(text) {
-  if (!D.profile.voice || !('speechSynthesis' in window)) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'es-ES'; u.rate = 1.02; const v = speechSynthesis.getVoices().find(x => /^es(-|_)ES/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch {}
+// Voz del Sargento: frases grabadas con voz de hombre (carpeta voz/). Si falta alguna, voz del sistema grave.
+let VOZ = null, vozQ = [], vozEl = null;
+fetch('voz/index.json').then(r => r.json()).then(j => { VOZ = j; }).catch(() => {});
+function vozParts(text) {
+  const k = t => VOZ && VOZ[t.trim().replace(/[.!]+$/, '').toLowerCase()];
+  const out = [];
+  for (const sen of text.split(/\.\s*/).filter(Boolean)) {
+    if (k(sen)) { out.push(k(sen)); continue; }
+    for (const part of sen.split(/,\s*/).filter(Boolean)) { if (!k(part)) return null; out.push(k(part)); }
+  }
+  return out;
+}
+function vozStop() { vozQ = []; try { vozEl && vozEl.pause(); } catch {} try { speechSynthesis.cancel(); } catch {} }
+function vozNext() {
+  const f = vozQ.shift(); if (!f) return;
+  vozEl = vozEl || new Audio(); vozEl.src = 'voz/' + f + '.mp3'; vozEl.onended = () => setTimeout(vozNext, 120);
+  vozEl.play().catch(() => {});
+}
+function say(text, append) {
+  if (!D.profile.voice) return;
+  const parts = vozParts(text);
+  if (parts && append && vozEl && !vozEl.paused && !vozEl.ended) { vozQ.push(...parts); return; }
+  vozStop();
+  if (parts) { vozQ = parts; vozNext(); return; }
+  if (!('speechSynthesis' in window)) return;
+  try { const u = new SpeechSynthesisUtterance(text); u.lang = 'es-ES'; u.rate = .98; u.pitch = .55;
+    const vs = speechSynthesis.getVoices().filter(x => /^es/i.test(x.lang));
+    u.voice = vs.find(x => /male|hombre|masculin|jorge|pablo|alvaro|álvaro|enrique|diego|carlos|juan|x-eed|x-eef/i.test(x.name) && !/female/i.test(x.name)) || vs.find(x => /^es(-|_)ES/i.test(x.lang)) || null;
+    speechSynthesis.speak(u); } catch {}
 }
 let wake = null;
 async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
@@ -568,7 +603,7 @@ function enterStep() {
   if (!st) return finishSession();
   P.left = st.rest || st.t || 0;
   if (st.rest) { const nx = P.s.steps[P.i + 1]; say(`Descanso. Después, ${nx ? nx.n : 'terminamos'}.`); }
-  else say(st.r ? `${st.n}. ${st.r} repeticiones.` : `${st.n}. ${st.t} segundos.`);
+  else say(st.r ? `${st.n}. ${st.r} repeticiones.` : `${st.n}. ${st.t} segundos.`, P.i === 0);
   if (P.left) P.timer = setInterval(tick, 1000);
   drawPlayer();
 }
@@ -589,19 +624,20 @@ function drawPlayer() {
     <div class="p-top"><button class="btn ghost" id="pX">Salir</button><span class="pill">${P.i + 1} / ${tot}</span><button class="btn ghost" id="pV" aria-label="Voz">${D.profile.voice ? '🔊' : '🔇'}</button></div>
     <div class="p-prog"><i style="width:${P.i / tot * 100}%"></i></div>
     <div class="p-mid ${st.rest ? 'p-rest' : ''}">
-      ${st.rest ? `<div class="p-phase">${st.long ? 'Descanso entre rondas' : 'Descanso'}</div><div class="p-name">Respira</div>${ring(st.rest)}`
-        : `<div class="p-phase">${esc(st.phase)}</div><div class="p-name">${esc(st.n)}</div><p class="p-desc">${esc(st.d)}</p>${st.r ? `<div class="reps">${st.r}<small>repeticiones</small></div>` : ring(st.t)}`}
+      ${st.rest ? `<div class="p-phase">${st.long ? 'Descanso entre rondas' : 'Descanso'}</div><div class="p-name">Respira</div>${ring(st.rest)}${nx ? `<i class="exa big small" data-n="${esc(nx.n)}"></i>` : ''}`
+        : `<div class="p-phase">${esc(st.phase)}</div><div class="p-name">${esc(st.n)}</div><i class="exa big" data-n="${esc(st.n)}"></i><p class="p-desc">${esc(st.d)}</p>${st.r ? `<div class="reps">${st.r}<small>repeticiones</small></div>` : ring(st.t)}`}
       <div class="p-next">${nx ? 'Después: ' + esc(nx.n) : 'Último ejercicio'}</div>
     </div>
     <div class="p-bot"><button class="btn ghost" id="pB" aria-label="Anterior">◀</button>${st.r && !st.rest ? '<button class="btn primary" id="pDone">Hecho</button>' : `<button class="btn primary" id="pPause">${P.paused ? 'Seguir' : 'Pausa'}</button>`}<button class="btn ghost" id="pN" aria-label="Saltar">▶</button></div>`;
+  mountAnims($('player'));
   $('pX').onclick = () => { if (confirm('¿Salir de la instrucción? No se guardará.')) closePlayer(); };
-  $('pV').onclick = () => { D.profile.voice = !D.profile.voice; save(); if (!D.profile.voice) speechSynthesis?.cancel(); drawPlayer(); };
+  $('pV').onclick = () => { D.profile.voice = !D.profile.voice; save(); if (!D.profile.voice) vozStop(); drawPlayer(); };
   $('pB').onclick = () => { P.i = Math.max(0, P.i - 1); enterStep(); };
   $('pN').onclick = () => { P.i++; enterStep(); };
   $('pDone')?.addEventListener('click', () => { beep(1200, 200); P.i++; enterStep(); });
   $('pPause')?.addEventListener('click', () => { P.paused = !P.paused; drawPlayer(); });
 }
-function closePlayer() { clearInterval(P?.timer); try { speechSynthesis.cancel(); } catch {} try { wake?.release(); } catch {} $('player').hidden = true; document.body.style.overflow = ''; P = null; }
+function closePlayer() { clearInterval(P?.timer); vozStop(); try { wake?.release(); } catch {} $('player').hidden = true; document.body.style.overflow = ''; P = null; }
 function finishSession() {
   clearInterval(P.timer);
   const min = Math.max(1, Math.round((Date.now() - P.started) / 60000));
