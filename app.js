@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.4.0';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -181,7 +181,7 @@ const GYM = {
 
 // ------------------------------------------------------------------ datos del usuario
 let D = null; let userName = '';
-const blank = () => ({ v: 1, updatedAt: 0, profile: null, levels: {}, bonus: {}, week: null, log: [], weights: [], records: {}, gym: { table: 'A', custom: [], loads: {} }, rancho: null });
+const blank = () => ({ v: 1, updatedAt: 0, profile: null, levels: {}, bonus: {}, week: null, log: [], weights: [], records: {}, gym: { table: 'A', custom: [], loads: {} }, rancho: null, alarm: null });
 const dataKey = () => 'data.' + (session?.user?.id || 'x');
 let saveT = null, saving = false;
 function save(remote = true) {
@@ -456,6 +456,7 @@ function viewToday() {
   const walkGoal = D.week.days.filter(x => x.kind === 'walk').length;
   const actGoal = D.week.days.filter(x => ['yoga', 'stretch', 'run', 'bike'].includes(x.kind)).length; const acts = weekCount('act');
   $('view').innerHTML = main + `
+    ${window.Diana ? Diana.card() : ''}
     <div class="card"><div class="eyebrow">Misión de la semana</div>
       <div class="between"><span>${goal} sesiones de instrucción</span><b>${Math.min(done, goal)} / ${goal}</b></div><div class="bar"><i style="width:${Math.min(100, done / goal * 100)}%"></i></div>
       <div class="between"><span>${walkGoal} ${walkGoal === 1 ? 'marcha' : 'marchas'} con Avanzada</span><b>${Math.min(walks, walkGoal)} / ${walkGoal}</b></div><div class="bar"><i style="width:${walkGoal ? Math.min(100, walks / walkGoal * 100) : 0}%"></i></div>
@@ -473,6 +474,7 @@ function viewToday() {
   $('walkDone')?.addEventListener('click', () => logWalk(d));
   $('extra')?.addEventListener('click', () => pickExtra());
   $('toProf')?.addEventListener('click', () => onboarding(true));
+  window.Diana && Diana.wire();
 }
 function pickExtra() {
   const b = openSheet(`<h2>Sesión extra</h2><p class="soft">Elige qué quieres trabajar hoy.</p>
@@ -710,10 +712,12 @@ function viewProgress() {
 $('meBtn').onclick = () => {
   const b = openSheet(`<h2>${esc(userName || 'Mi cuenta')}</h2><p class="soft">${esc(session?.user?.email || '')}</p>
     <button class="btn ghost wide" id="mProf">Mi perfil y cuestionario</button>
+    <button class="btn ghost wide" id="mDiana">🎺 Diana (despertador)</button>
     <button class="btn ghost wide" id="mVoice">Voz del Sargento: ${D?.profile?.voice === false ? 'apagada' : 'encendida'}</button>
     <div class="actions"><a class="btn gold" href="${RANCHO_URL}" target="_blank" rel="noopener">Rancho</a><a class="btn gold" href="${AVANZADA_URL}" target="_blank" rel="noopener">Avanzada</a></div>
     <button class="btn ghost wide" id="mOut">Salir</button><p class="ver">Instrucción · versión ${APP_VERSION}${DEMO ? ' · DEMO' : ''}</p>`);
   b.querySelector('#mProf').onclick = () => { closeSheet(); onboarding(true); };
+  b.querySelector('#mDiana').onclick = () => { closeSheet(); if (D?.profile) Diana.settings(); };
   b.querySelector('#mVoice').onclick = () => { if (D.profile) { D.profile.voice = D.profile.voice === false; save(); } closeSheet(); toast('Voz ' + (D.profile?.voice === false ? 'apagada' : 'encendida')); };
   b.querySelector('#mOut').onclick = () => { closeSheet(); logout(); };
 };
@@ -733,6 +737,12 @@ $('loginForm').addEventListener('submit', async e => {
   try { saveSession(await cloud.login($('lEmail').value.trim(), $('lPass').value)); await checkAccess(); $('lPass').value = ''; await start(); }
   catch (err) { const m = !navigator.onLine ? 'Sin conexión. La primera vez necesitas internet.' : /invalid/i.test(err.message) ? 'Correo o contraseña incorrectos.' : err.message; if (session) logout(m); else $('lMsg').textContent = m; }
   btn.disabled = false; btn.textContent = 'Entrar';
+});
+if (window.Diana) Diana.init({
+  get: () => D?.alarm, set: a => { D.alarm = a; save(); }, name: () => userName,
+  sheet: html => openSheet(html), close: () => closeSheet(), toast: m => toast(m), render: () => render(),
+  today: () => { const d = D && todayPlan(); return !d ? 'instrucción' : d.kind === 'train' ? VARIANTS[d.variant]?.sub.toLowerCase() || 'instrucción' : (KINDS[d.kind] || KINDS.rest).t.toLowerCase(); },
+  onStart: () => { tab = 'hoy'; render(); window.scrollTo(0, 0); },
 });
 async function start() {
   $('login').hidden = true; $('app').hidden = false;

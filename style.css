@@ -128,3 +128,14 @@ a.btn{text-decoration:none}
 input[type=checkbox]{accent-color:var(--navy)}
 .p-bot .btn{font-size:22px}
 .p-bot #pDone,.p-bot #pPause{font-size:17px}
+
+/* Diana · modo mesilla (v0.4.0) */
+.mesilla{position:fixed;inset:0;z-index:90;background:#0b1430;color:#cfd5e4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+.mesilla .ms-clock{font-size:min(28vw,140px);font-weight:800;color:#e9e3d4;letter-spacing:.02em;line-height:1}
+.mesilla .ms-next{font-size:18px;font-weight:600;color:#C8975A}
+.mesilla .ms-tip{max-width:420px;font-size:13px;color:#8f98b3}
+.mesilla .btn.ghost{color:#cfd5e4;border-color:#2a3558;background:transparent}
+.mesilla .ms-ring{display:flex;flex-direction:column;align-items:center;gap:18px;max-width:480px}
+.mesilla .ms-say{quotes:"«" "»";font-size:22px;font-weight:700;line-height:1.35;color:#fff}
+.mesilla .ms-big{min-height:72px;font-size:22px;padding:0 36px;width:100%}
+.mesilla .eyebrow{color:#C8975A}
