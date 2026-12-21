@@ -103,8 +103,8 @@
       const hg = ac.createGain(); hg.connect(master);
       const hs = ac.createBufferSource(); hs.buffer = horn; hs.connect(hg); cur = hs;
       const t0 = ac.currentTime + 0.05, tv = t0 + 2.5, tend = tv + v.duration;
-      hg.gain.setValueAtTime(0.9, t0); hg.gain.setValueAtTime(0.9, tv - 0.25); hg.gain.linearRampToValueAtTime(0.22, tv);
-      hg.gain.setValueAtTime(0.22, tend); hg.gain.linearRampToValueAtTime(0.0001, tend + 1.6);
+      hg.gain.setValueAtTime(1, t0); hg.gain.setValueAtTime(1, tv - 0.25); hg.gain.linearRampToValueAtTime(0.45, tv);
+      hg.gain.setValueAtTime(0.45, tend); hg.gain.linearRampToValueAtTime(0.0001, tend + 1.6);
       hs.start(t0); hs.stop(tend + 1.7);
       const vs = ac.createBufferSource(); vs.buffer = v; vs.connect(master); vs.start(tv); voiceSrc = vs;
       loopT = setTimeout(cycle, (tend + 3.2 - ac.currentTime) * 1000);
