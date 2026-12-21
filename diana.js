@@ -117,7 +117,7 @@
     const speak = cb => v ? playBuf(v, cb) : say(text, cb);
     (function step() {
       if (!playing) return;
-      hornThen(() => { if (!playing) return; loopT = setTimeout(() => { if (!playing) return; speak(() => { if (playing) loopT = setTimeout(step, 1500); }); }, 400); });
+      hornThen(() => { if (!playing) return; loopT = setTimeout(() => { if (!playing) return; speak(() => { if (playing) loopT = setTimeout(step, 1500); }); }, 300); });
     })();
   }
   async function shout(voice, text) { if (!ac) unlock(); const v = await load(voice); v ? playBuf(v) : say(text); }
