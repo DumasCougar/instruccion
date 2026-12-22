@@ -1,8 +1,33 @@
-// Modo demo: sin servidor, todo en este navegador (?demo)
+// Modo demo: sin servidor, todo en este navegador (?demo). Los compañeros de grupo son inventados.
 window.InstruccionDemo = function () {
+  const get = (k, d) => { try { return JSON.parse(localStorage.getItem('instruccion.demo.' + k)) ?? d; } catch { return d; } };
+  const set = (k, v) => localStorage.setItem('instruccion.demo.' + k, JSON.stringify(v));
+  const MATES = [
+    { id: 'm1', name: 'Marta (demo)', me: false, streak: 6, best: 11, week: { squat: 180, push: 45, walk: 12.4, plank: 240 }, month: { squat: 640, push: 160, walk: 48.2, plank: 900, bike: 22 }, all: { squat: 1900, push: 480, walk: 131, plank: 2600, bike: 64 } },
+    { id: 'm2', name: 'Luis (demo)', me: false, streak: 2, best: 5, week: { squat: 60, push: 110, bike: 34.5, pull: 12 }, month: { squat: 300, push: 420, bike: 121, pull: 40, run: 9 }, all: { squat: 800, push: 1310, bike: 402, pull: 96, run: 30 } },
+  ];
+  const code = () => Math.random().toString(16).slice(2, 8).toUpperCase();
+  const find = id => get('groups', []).find(g => g.id === id);
+  const edit = (id, f) => { const L = get('groups', []); f(L.find(g => g.id === id)); set('groups', L); };
+  const FN = {
+    apps_status: () => ({ avanzada: true, rancho: true }),
+    rancho_me: () => ({ ok: true, admin: true, name: 'Raúl' }),
+    instr_my_groups: () => get('groups', []),
+    instr_create_group: a => { const g = { id: 'g' + Date.now(), name: a.p_name.trim() || 'Mi grupo', code: code() }; set('groups', [...get('groups', []), g]); return g.id; },
+    instr_join: a => { const L = get('groups', []); const c = a.p_code.toUpperCase(); let g = L.find(x => x.code === c); if (!g) { g = { id: 'g' + Date.now(), name: 'Grupo de prueba', code: c }; set('groups', [...L, g]); } return g.id; },
+    instr_leave: a => set('groups', get('groups', []).filter(g => g.id !== a.g)),
+    instr_rename: a => edit(a.g, g => { g.name = a.p_name; }),
+    instr_new_code: a => { const c = code(); edit(a.g, g => { g.code = c; }); return c; },
+    instr_sync: a => { const d = get('days', {}); Object.entries(a.p_days).forEach(([k, v]) => { if (!v) { if (a.p_over) delete d[k]; } else if (a.p_over || !d[k]) d[k] = v; }); set('days', d); },
+    instr_board: a => {
+      const d = get('days', {}); const sum = from => { const o = {}; Object.entries(d).forEach(([k, v]) => { if (k >= from) Object.entries(v).forEach(([m, n]) => { o[m] = Math.round(((o[m] || 0) + n) * 100) / 100; }); }); return o; };
+      let n = 0, x = d[a.p_today] ? a.p_today : addDays(a.p_today, -1); while (d[x]) { n++; x = addDays(x, -1); }
+      return { group: find(a.g), members: [{ id: 'demo', name: 'Raúl', me: true, streak: n, best: n, week: sum(mondayOf(a.p_today)), month: sum(a.p_today.slice(0, 8) + '01'), all: sum('') }, ...MATES] };
+    },
+  };
   return {
     async login(email) { return { access_token: 'demo', refresh_token: 'demo', expires_in: 360000, user: { id: 'demo', email: email || 'demo@trinchera' } }; },
-    async rpc(fn) { if (fn === 'apps_status') return { avanzada: true, rancho: true }; if (fn === 'rancho_me') return { ok: true, admin: true, name: 'Raúl' }; return null; },
+    async rpc(fn, a) { return FN[fn] ? JSON.parse(JSON.stringify(FN[fn](a || {}) ?? null)) : null; },
     async load() { try { return { data: JSON.parse(localStorage.getItem('instruccion.demoCloud') || 'null'), name: 'Raúl' }; } catch { return { data: null, name: 'Raúl' }; } },
     async save(d) { localStorage.setItem('instruccion.demoCloud', JSON.stringify(d)); },
     logout() {},

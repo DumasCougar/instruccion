@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.7.9';
+const APP_VERSION = '0.8.0';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -183,7 +183,7 @@ const GYM = {
 
 // ------------------------------------------------------------------ datos del usuario
 let D = null; let userName = ''; let isAdmin = store.get('admin', false);
-const blank = () => ({ v: 1, updatedAt: 0, profile: null, levels: {}, bonus: {}, week: null, log: [], weights: [], records: {}, gym: { table: 'A', custom: [], loads: {} }, rancho: null, alarm: null });
+const blank = () => ({ v: 1, updatedAt: 0, profile: null, levels: {}, bonus: {}, week: null, log: [], weights: [], records: {}, gym: { table: 'A', custom: [], loads: {} }, marks: {}, rancho: null, alarm: null });
 const dataKey = () => 'data.' + (session?.user?.id || 'x');
 let saveT = null, saving = false;
 function save(remote = true) {
@@ -194,8 +194,10 @@ function save(remote = true) {
 async function pushCloud() {
   if (saving) { saveT = setTimeout(pushCloud, 1500); return; }
   saving = true;
+  const lim = addDays(todayIso(), -MARK_DAYS); Object.keys(D.marks || {}).forEach(d => { if (d <= lim) delete D.marks[d]; });
   try { await cloud.save(D); store.set('pending', null); } catch { store.set('pending', true); }
   saving = false;
+  if (tab === 'grupo') refreshBoard(); else syncDays();
 }
 async function pullCloud() {
   const local = store.get(dataKey(), null);
@@ -413,6 +415,7 @@ function goTab(t, fromBack) {
   closeSheet();
   if (t !== tab && !fromBack) tabHist.push(tab);
   tab = t; store.set('tab', tab); render(); window.scrollTo(0, 0);
+  if (tab === 'grupo') refreshBoard();
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => goTab(b.dataset.tab));
 // Botón «atrás» del móvil: cierra lo abierto o vuelve a la pantalla anterior, sin salirse de la app
@@ -435,7 +438,7 @@ function render() {
   $('meBtn').textContent = (userName || session?.user?.email || '?').trim().slice(0, 2).toUpperCase();
   if (!D.profile) { $('view').innerHTML = `<div class="card">${sarge('Recluta, antes de nada tengo que conocerte. Son dos minutos.')}<button class="btn primary wide" id="goOn">Empezar el alta</button></div>`; $('goOn').onclick = () => onboarding(); return; }
   ensureWeek();
-  ({ hoy: viewToday, semana: viewWeek, gym: viewGym, progreso: viewProgress }[tab] || viewToday)();
+  ({ hoy: viewToday, semana: viewWeek, gym: viewGym, grupo: viewGroup, progreso: viewProgress }[tab] || viewToday)();
 }
 const variantOf = d => VARIANTS[d.variant] || VARIANTS.A;
 function dayLabel(d) { return d.kind === 'train' ? variantOf(d).title : (KINDS[d.kind] || KINDS.rest).t; }
@@ -485,6 +488,7 @@ function viewToday() {
       <div class="between"><span>${goal} sesiones de instrucción</span><b>${Math.min(done, goal)} / ${goal}</b></div><div class="bar"><i style="width:${Math.min(100, done / goal * 100)}%"></i></div>
       <div class="between"><span>${walkGoal} ${walkGoal === 1 ? 'marcha' : 'marchas'} con Avanzada</span><b>${Math.min(walks, walkGoal)} / ${walkGoal}</b></div><div class="bar"><i style="width:${walkGoal ? Math.min(100, walks / walkGoal * 100) : 0}%"></i></div>
       ${actGoal ? `<div class="between"><span>${actGoal} de yoga, estiramientos, carrera o bici</span><b>${Math.min(acts, actGoal)} / ${actGoal}</b></div><div class="bar"><i style="width:${Math.min(100, acts / actGoal * 100)}%"></i></div>` : ''}</div>
+    ${marksCard()}
     <div class="card"><div class="between"><div><div class="eyebrow">Tu rango</div><h2>${esc(r.name)}</h2></div><span class="pill gold">${r.n} sesiones</span></div>
       ${r.next ? `<p class="soft small">Te faltan ${r.need - r.n} para ${esc(r.next)}.</p><div class="bar"><i style="width:${(r.n - r.from) / (r.need - r.from) * 100}%"></i></div>` : '<p class="soft small">Rango máximo. Respeto.</p>'}</div>
     <div class="card"><div class="eyebrow">El rancho · comida</div>
@@ -502,6 +506,7 @@ function viewToday() {
   $('bikeHand')?.addEventListener('click', () => logActivitySheet('bike', d));
   $('extra')?.addEventListener('click', () => pickExtra());
   $('toProf')?.addEventListener('click', () => onboarding(true));
+  $('mkGo').onclick = () => marksSheet();
   window.Diana && Diana.wire();
 }
 function pickExtra() {
@@ -560,7 +565,7 @@ async function pullInbox() {
     }
   } catch {} finally { inboxBusy = false; }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D && session) pullInbox(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D && session) { pullInbox(); if (tab === 'grupo') refreshBoard(); } });
 function logActivitySheet(kind, d) {
   const b = openSheet(`<h2>Apuntar ${kind === 'bike' ? 'salida en bici' : 'marcha'}</h2>${bikeForm().replace('He hecho la salida', 'Guardar')}`);
   if (kind === 'walk') b.querySelector('#bMin').value = 45;
@@ -660,7 +665,7 @@ let wake = null;
 async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
 function startSession(variant, day) {
   const s = buildSession(variant);
-  P = { s, day, i: 0, left: 0, paused: false, timer: null, started: Date.now() };
+  P = { s, day, i: 0, doneSteps: new Set(), left: 0, paused: false, timer: null, started: Date.now() };
   beep(660, 1); keepAwake();
   $('player').hidden = false; document.body.style.overflow = 'hidden';
   say(s.mode === 'flow' ? `${s.title}. Empezamos.` : `Instrucción ${variant === 'F' ? 'completa' : variant}. Empezamos con el calentamiento.`);
@@ -680,7 +685,7 @@ function tick() {
   if (P.paused) return;
   P.left--;
   if (P.left <= 3 && P.left > 0) beep(P.left === 1 ? 990 : 770);
-  if (P.left <= 0) { beep(1200, 300); P.i++; return enterStep(); }
+  if (P.left <= 0) { beep(1200, 300); P.doneSteps.add(P.i); P.i++; return enterStep(); }
   const b = document.querySelector('#pTime'); if (b) b.textContent = clock(P.left);
   const c = document.querySelector('#pArc'); const st = P.s.steps[P.i]; const tot = st.rest || st.t;
   if (c) c.style.strokeDashoffset = String(603 * (1 - P.left / tot));
@@ -703,7 +708,7 @@ function drawPlayer() {
   $('pV').onclick = () => { D.profile.voice = !D.profile.voice; save(); if (!D.profile.voice) vozStop(); drawPlayer(); };
   $('pB').onclick = () => { P.i = Math.max(0, P.i - 1); enterStep(); };
   $('pN').onclick = () => { P.i++; enterStep(); };
-  $('pDone')?.addEventListener('click', () => { beep(1200, 200); P.i++; enterStep(); });
+  $('pDone')?.addEventListener('click', () => { beep(1200, 200); P.doneSteps.add(P.i); P.i++; enterStep(); });
   $('pPause')?.addEventListener('click', () => { P.paused = !P.paused; drawPlayer(); });
 }
 function closePlayer() { clearInterval(P?.timer); vozStop(); try { wake?.release(); } catch {} $('player').hidden = true; document.body.style.overflow = ''; P = null; }
@@ -711,14 +716,19 @@ function finishSession() {
   clearInterval(P.timer);
   const min = Math.max(1, Math.round((Date.now() - P.started) / 60000));
   say(P.s.mode === 'flow' ? 'Terminado. Buen trabajo, soldado.' : 'Instrucción terminada. Buen trabajo, soldado.');
+  const cnt = countSession(P.s, P.doneSteps); const vals = {}; REPS.forEach(k => { if (cnt.got[k] || cnt.byTime[k]) vals[k] = cnt.got[k] || 0; });
+  const extra = P.s.kind === 'run' ? '<div class="markrow"><label for="fKm">Kilómetros corridos</label><input id="fKm" type="number" inputmode="decimal" step="0.1" min="0" max="100" placeholder="opcional"></div>'
+    : Object.keys(vals).length ? repsFields(vals) + `<p class="soft small">${Object.keys(cnt.byTime).length ? 'Era por tiempo: pon las repeticiones que hayas hecho, más o menos.' : 'Es lo que ha contado el Sargento. Corrígelo si hiciste más o menos.'}</p>` : '';
   $('player').innerHTML = `<div class="p-mid"><div class="p-phase">Instrucción terminada</div><div class="p-name">¡Buen trabajo!</div>
-    <p class="p-desc">${min} minutos. ¿Cómo te ha ido? El Sargento ajusta la próxima según lo que digas.</p>
+    <p class="p-desc">${min} ${min === 1 ? 'minuto' : 'minutos'}. ¿Cómo te ha ido? El Sargento ajusta la próxima según lo que digas.</p>
+    ${extra ? `<div class="fin">${extra}</div>` : ''}
     <div class="actions" style="justify-content:center"><button class="btn ghost" data-fb="facil">Fácil</button><button class="btn primary" data-fb="justo">Justo</button><button class="btn ghost" data-fb="duro">Muy duro</button></div></div>`;
   $('player').querySelectorAll('[data-fb]').forEach(b => b.onclick = () => {
-    const fb = b.dataset.fb; const s = P.s;
+    const fb = b.dataset.fb; const s = P.s; const km = parseFloat($('fKm')?.value) || 0;
+    addMarks(todayIso(), Object.assign({ plank: cnt.got.plank || 0 }, readReps($('player'))));
     if (s.mode === 'flow') {
       if (s.kind === 'run') { if (fb === 'facil') D.levels.run = clamp((D.levels.run ?? 0) + 1, 0, RUN.length - 1); if (fb === 'duro') D.levels.run = clamp((D.levels.run ?? 0) - 1, 0, RUN.length - 1); }
-      D.log.push({ d: todayIso(), kind: s.kind, min, fb }); D.log = D.log.slice(-300);
+      D.log.push(Object.assign({ d: todayIso(), kind: s.kind, min, fb }, km > 0 ? { km: clamp(km, 0, 100) } : {})); D.log = D.log.slice(-300);
       if (P.day) P.day.done = true; save(); closePlayer(); tab = 'hoy'; render(); toast(KINDS[s.kind].t + ' anotado ✓'); return;
     }
     const pats = [...new Set(s.exs.map(x => x.p))];
@@ -819,6 +829,7 @@ $('meBtn').onclick = () => TrincheraCuenta.open({
   app: 'instruccion', version: APP_VERSION + (DEMO ? ' · DEMO' : ''), name: userName, email: session?.user?.email, admin: isAdmin, trialDays,
   own: [
     { icon: '📋', label: 'Mi perfil', fn: () => onboarding(true) },
+    groupsReady && { icon: '🏅', label: 'Mi grupo', fn: () => grp ? groupSheet() : goTab('grupo') },
     { icon: '🎺', label: 'Diana', fn: () => { if (D?.profile) Diana.settings(); else toast('Primero rellena tu perfil'); } },
     { icon: D?.profile?.voice === false ? '🔇' : '🔊', label: 'Voz', sub: D?.profile?.voice === false ? 'apagada' : 'encendida',
       fn: () => { if (D.profile) { D.profile.voice = D.profile.voice === false; save(); } toast('Voz ' + (D.profile?.voice === false ? 'apagada' : 'encendida')); } },
@@ -853,7 +864,7 @@ addEventListener('message', e => {
 });
 $('lVer').textContent = 'Versión ' + APP_VERSION + (DEMO ? ' · DEMO' : '');
 function showLogin(msg) { closeSheet(); $('app').hidden = true; $('login').hidden = false; $('lMsg').textContent = msg || ''; }
-function logout(msg) { const s = session; session = null; store.set('session', null); isAdmin = false; store.set('admin', false); D = null; if (s && !DEMO) cloud.logout(s.access_token); showLogin(msg); }
+function logout(msg) { const s = session; session = null; store.set('session', null); isAdmin = false; store.set('admin', false); D = null; groupsReset(); if (s && !DEMO) cloud.logout(s.access_token); showLogin(msg); }
 async function checkAccess() {
   const st = await cloud.rpc('apps_status').catch(() => null);
   if (!st) return true; // sin conexión: se deja entrar con lo guardado
@@ -879,13 +890,17 @@ if (window.Diana) Diana.init({
 async function start() {
   $('login').hidden = true; $('app').hidden = false;
   D = Object.assign(blank(), store.get(dataKey(), {})); render();
-  await pullCloud(); render(); pullInbox();
+  await pullCloud(); render(); await pullInbox(); groupsStart();
   if (window.TrincheraNovedades && !DEMO) TrincheraNovedades.check({ current: 'instruccion', user: session.user.id,
     has: async () => { const st = await cloud.rpc('apps_status'); return { avanzada: !!st.avanzada, rancho: !!st.rancho, instruccion: true }; },
     open: async app => { const w = window.open('about:blank', '_blank');
       try { await cloud.rpc(app.id === 'avanzada' ? 'avanzada_self_join' : 'rancho_self_join'); } catch (err) { toast(err.message, 6000); }
       if (w) w.location = app.url; else location.href = app.url; } });
 }
+// Enlace de invitación a un grupo (?unirse=CÓDIGO): se guarda y se ofrece después de entrar
+{ const q = new URLSearchParams(location.search), c = (q.get('unirse') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  if (q.has('unirse')) { if (c.length === 6) store.set('join', c); try { history.replaceState(history.state, '', location.pathname + (DEMO ? '?demo' : '')); } catch {} } }
+groupsBoot();
 (async () => {
   if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (!session) return showLogin();

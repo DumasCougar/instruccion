@@ -4,6 +4,7 @@ Entrenador personal de la familia Trinchera. Web instalable (Android e iPhone): 
 
 - HTML, CSS y JavaScript sin frameworks, publicada con GitHub Pages.
 - Misma cuenta que Avanzada y Rancho (Supabase). Los datos de cada usuario van en su perfil.
+- Grupos y clasificación: `grupo.js` y `supabase.sql` (ejecutar una vez en Supabase). La pestaña «Grupo» aparece sola cuando la base de datos está lista.
 - Demo sin servidor: abrir con `?demo`.
 
 ## Créditos de sonido
