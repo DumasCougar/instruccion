@@ -219,3 +219,6 @@ input[type=checkbox]{accent-color:var(--navy)}
 @keyframes wkboat{50%{transform:translateY(-2px) rotate(-.8deg)}}
 @keyframes wkoar{from{transform:rotate(-9deg)}to{transform:rotate(12deg)}}
 @keyframes wkwave{to{transform:translateX(10px)}}
+
+/* pedir acceso (0.11.0) */
+#askDone{display:flex;flex-direction:column;gap:12px}#askDone[hidden],.login form[hidden]{display:none}.login form .btn.link{align-self:center;min-height:44px}

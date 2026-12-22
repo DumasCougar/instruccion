@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.10.0';
+const APP_VERSION = '0.11.0';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -864,7 +864,27 @@ addEventListener('message', e => {
   if (e.data?.type === 'usuarios-close') { document.getElementById('usersFrame')?.remove(); document.body.style.overflow = ''; }
 });
 $('lVer').textContent = 'Versión ' + APP_VERSION + (DEMO ? ' · DEMO' : '');
-function showLogin(msg) { closeSheet(); $('app').hidden = true; $('login').hidden = false; $('lMsg').textContent = msg || ''; }
+function showLogin(msg) { closeSheet(); $('app').hidden = true; $('login').hidden = false; $('lMsg').textContent = msg || ''; askMode(false); window.TrincheraCuenta?.welcome('instruccion', () => askMode(true)); }
+// Pedir acceso sin tener cuenta: llega al panel de Usuarios de la familia, como en Rancho
+function askMode(on) {
+  $('loginForm').hidden = on; $('askForm').hidden = !on; $('askDone').hidden = true; $('aMsg').textContent = '';
+  if (on && !$('aEmail').value) $('aEmail').value = $('lEmail').value.trim();
+}
+$('askBtn').onclick = () => askMode(true); $('aBack').onclick = $('aDoneBack').onclick = () => askMode(false);
+$('askForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('aBtn'); btn.disabled = true; btn.textContent = 'Enviando…'; $('aMsg').textContent = '';
+  try {
+    if (!DEMO) {
+      const r = await fetch(SUPA + '/rest/v1/rpc/rancho_request_access', { method: 'POST', headers: { apikey: SUPA_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_name: $('aName').value, p_email: $('aEmail').value, p_message: ['Instrucción', $('aText').value.trim()].filter(Boolean).join(' · ') }) });
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || 'Error ' + r.status); }
+    }
+    $('aDoneMail').textContent = $('aEmail').value.trim();
+    $('askForm').reset(); $('askForm').hidden = true; $('askDone').hidden = false;
+  } catch (err) { $('aMsg').textContent = !navigator.onLine || err instanceof TypeError ? 'Sin conexión. Necesitas internet para enviar la solicitud.' : err.message; }
+  btn.disabled = false; btn.textContent = 'Enviar solicitud';
+});
 function logout(msg) { const s = session; session = null; store.set('session', null); isAdmin = false; store.set('admin', false); D = null; groupsReset(); if (s && !DEMO) cloud.logout(s.access_token); showLogin(msg); }
 async function checkAccess() {
   const st = await cloud.rpc('apps_status').catch(() => null);

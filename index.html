@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=0.10.0">
+<link rel="stylesheet" href="style.css?v=0.11.0">
 </head>
 <body>
 
@@ -31,7 +31,23 @@
       <button id="lBtn" class="btn primary wide" type="submit">Entrar</button>
       <p id="lMsg" class="msg" role="alert"></p>
       <p class="soft small">Es la misma cuenta de Avanzada y Rancho.</p>
+      <button id="askBtn" class="btn link" type="button">¿No tienes cuenta? Pide acceso</button>
     </form>
+    <form id="askForm" hidden>
+      <h2>Pedir acceso</h2>
+      <p class="soft small">Te avisaremos cuando tengas la cuenta lista. Te servirá también para Rancho.</p>
+      <label for="aName">Nombre</label><input id="aName" required minlength="2" maxlength="80" autocomplete="name">
+      <label for="aEmail">Correo</label><input id="aEmail" type="email" required maxlength="120" autocomplete="email">
+      <label for="aText">Mensaje (opcional)</label><textarea id="aText" rows="3" maxlength="500" placeholder="Quién eres, quién te habló de Instrucción…"></textarea>
+      <button id="aBtn" class="btn primary wide" type="submit">Enviar solicitud</button>
+      <p id="aMsg" class="msg" role="alert"></p>
+      <button id="aBack" class="btn link" type="button">Volver</button>
+    </form>
+    <div id="askDone" role="status" hidden>
+      <h2>¡Solicitud enviada!</h2>
+      <p>Cuando el administrador te dé acceso, entrarás con <b id="aDoneMail"></b>.</p>
+      <button id="aDoneBack" class="btn ghost wide" type="button">Volver</button>
+    </div>
     <p class="ver" id="lVer"></p>
   </div>
 </section>
@@ -58,12 +74,12 @@
 
 <script>if (/[?&]demo\b/.test(location.search)) document.write('<script src="demo.js"><\/script>');</script>
 <script src="https://dumascougar.github.io/rancho/familia/novedades.js?v=3"></script>
-<script src="https://dumascougar.github.io/rancho/familia/cuenta.js?v=1"></script>
-<script src="anim.js?v=0.10.0"></script>
-<script src="diana.js?v=0.10.0"></script>
-<script src="avatar.js?v=0.10.0"></script>
-<script src="pruebas.js?v=0.10.0"></script>
-<script src="grupo.js?v=0.10.0"></script>
-<script src="app.js?v=0.10.0"></script>
+<script src="https://dumascougar.github.io/rancho/familia/cuenta.js?v=2"></script>
+<script src="anim.js?v=0.11.0"></script>
+<script src="diana.js?v=0.11.0"></script>
+<script src="avatar.js?v=0.11.0"></script>
+<script src="pruebas.js?v=0.11.0"></script>
+<script src="grupo.js?v=0.11.0"></script>
+<script src="app.js?v=0.11.0"></script>
 </body>
 </html>
