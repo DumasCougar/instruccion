@@ -23,8 +23,10 @@ window.InstruccionDemo = function () {
     instr_board: a => {
       const d = get('days', {}); const sum = from => { const o = {}; Object.entries(d).forEach(([k, v]) => { if (k >= from) Object.entries(v).forEach(([m, n]) => { o[m] = Math.round(((o[m] || 0) + n) * 100) / 100; }); }); return o; };
       let n = 0, x = d[a.p_today] ? a.p_today : addDays(a.p_today, -1); while (d[x]) { n++; x = addDays(x, -1); }
+      const mon = mondayOf(a.p_today), wk = {}; Object.entries(d).forEach(([k, v]) => { const w = wk[mondayOf(k)] = wk[mondayOf(k)] || { days: 0 }; w.days++; Object.entries(v).forEach(([m, n]) => { w[m] = (w[m] || 0) + n; }); });
+      const mateWk = [m => ({ [mon]: { ...m.week, days: 2 }, [addDays(mon, -7)]: { days: 5, squat: 220, push: 60, walk: 18 }, [addDays(mon, -14)]: { days: 3, squat: 90, walk: 9 }, [addDays(mon, -21)]: { days: 4, squat: 150, walk: 11 } }), m => ({ [mon]: { ...m.week, days: 1 }, [addDays(mon, -7)]: { days: 3, push: 150, bike: 41 }, [addDays(mon, -14)]: { days: 5, push: 180, bike: 60, run: 6 }, [addDays(mon, -21)]: { days: 2, bike: 25 } })];
       const pal = L => get('groups', []).findIndex(x => x.id === a.g) % 2 ? L.slice(1) : L;
-      return { group: find(a.g), members: [{ id: 'demo', name: 'Raúl', me: true, streak: n, best: n, week: sum(mondayOf(a.p_today)), month: sum(a.p_today.slice(0, 8) + '01'), all: sum('') }, ...pal(MATES)] };
+      return { group: find(a.g), members: [{ id: 'demo', name: 'Raúl', me: true, streak: n, best: n, week: sum(mondayOf(a.p_today)), month: sum(a.p_today.slice(0, 8) + '01'), all: sum(''), weeks: wk }, ...pal(MATES.map((m, i) => ({ ...m, weeks: mateWk[i](m) })))] };
     },
   };
   return {

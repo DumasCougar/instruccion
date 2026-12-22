@@ -110,7 +110,7 @@ async function loadGroups() {
   Object.keys(boards).forEach(id => { if (!groups.some(g => g.id === id)) delete boards[id]; });
   board = boards[grp?.id] || null;
 }
-function pickGroup(id) { grp = groups.find(g => g.id === id) || grp; store.set(gKey('grp'), grp?.id || null); board = boards[grp?.id] || null; }
+function pickGroup(id) { grp = groups.find(g => g.id === id) || grp; store.set(gKey('grp'), grp?.id || null); board = boards[grp?.id] || null; wkOff = 0; wkScene = null; }
 let lastSync = '', syncing = null;
 /** Sube las marcas de las dos últimas semanas; la primera vez en este móvil, también lo antiguo sin pisar nada. */
 function syncDays() { return syncing = (syncing || Promise.resolve()).then(syncNow, syncNow); }
@@ -214,13 +214,13 @@ function viewGroup() {
     const mine = !me || !me.v ? '—' : me.pos === 1 ? '1.º' : `${me.pos}.º`;
     return `<button class="rk" data-k="${k}">${top.v ? face(top.m) : '<span class="av none"></span>'}<span class="rk-t"><b>${METRICS[k].t}</b><small>${who}</small></span><span class="rk-me${me?.v && me.pos === 1 ? ' first' : ''}"><b>${mine}</b><small>${me?.v ? 'tú: ' + fmtMark(k, me.v) : 'sin marca'}</small></span></button>`;
   };
-  $('view').innerHTML = `${head}<div class="card navy">${sarge(sargeGroup())}</div>
+  $('view').innerHTML = `${head}${weekCard()}<div class="card navy">${sarge(sargeGroup())}</div>
     <div class="card"><div class="between"><div class="eyebrow">Racha</div></div>${row('streak')}</div>
     <div class="card"><div class="chips" id="gP">${Object.entries(PERIODS).map(([k, v]) => `<button class="chip${k === period ? ' on' : ''}" data-v="${k}" aria-pressed="${k === period}">${v}</button>`).join('')}</div>
       <div>${Object.keys(METRICS).filter(k => k !== 'streak').map(row).join('')}</div>
       <p class="soft small">Toca una prueba para ver la clasificación entera.</p></div>
     ${marksCard()}`;
-  wire();
+  wire(); wireWeek();
   $('gP').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; period = b.dataset.v; store.set('period', period); render(); };
   $('view').querySelectorAll('.rk').forEach(b => b.onclick = () => rankSheet(b.dataset.k));
   $('mkGo').onclick = () => marksSheet();

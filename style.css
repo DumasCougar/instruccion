@@ -201,3 +201,21 @@ input[type=checkbox]{accent-color:var(--navy)}
 .rk{justify-content:flex-start}.rk-me{margin-left:auto}
 .rkp{align-items:center}.rkn{width:28px}
 #gMore{flex:none;white-space:nowrap}
+
+/* la prueba de la semana (0.10.0) */
+.wk{display:block;width:100%;height:auto;border-radius:12px;overflow:hidden}
+.wk-n{font:700 11.5px Montserrat,system-ui,sans-serif;fill:#071230}
+.wk-top{display:grid;grid-template-columns:46px 1fr 46px;align-items:center;gap:8px;text-align:center}
+.wk-top .btn{padding:0;font-size:22px}
+.wk-r{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.wk-r:first-child{border-top:0}
+.wk-r b{flex:1;min-width:0;font-size:15px}.wk-r>span:last-child{white-space:nowrap;font-weight:700}
+@media (prefers-reduced-motion:no-preference){
+.wk-leg{animation:wkleg .5s infinite alternate ease-in-out;transform-origin:0 13px}.wk-leg.b{animation-direction:alternate-reverse}
+.wk-boat{animation:wkboat 2.6s infinite ease-in-out}.wk-oar{animation:wkoar 1.5s infinite alternate ease-in-out;transform-origin:4px 10px}
+.wk-wave{animation:wkwave 3.4s infinite alternate ease-in-out}.wk-cloud{animation:wkwave 9s infinite alternate ease-in-out}
+}
+@keyframes wkleg{from{transform:rotate(-16deg)}to{transform:rotate(22deg)}}
+@keyframes wkboat{50%{transform:translateY(-2px) rotate(-.8deg)}}
+@keyframes wkoar{from{transform:rotate(-9deg)}to{transform:rotate(12deg)}}
+@keyframes wkwave{to{transform:translateX(10px)}}

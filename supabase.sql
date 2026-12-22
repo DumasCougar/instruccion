@@ -1,4 +1,4 @@
--- Instrucción · grupos y clasificación (v0.9.1)
+-- Instrucción · grupos y clasificación (v0.10.0)
 -- Va en el mismo proyecto de Supabase que Avanzada y Rancho, con tablas propias (instr_*). No toca nada de las otras apps.
 -- Los grupos se conectan igual que los hogares de Rancho: código de 6 letras o enlace.
 -- Pegar entero en Supabase → SQL Editor → New query → Run. Se puede ejecutar más de una vez.
@@ -141,7 +141,8 @@ begin
 end; $$;
 
 -- ---------------------------------------------------------------- clasificación del grupo
--- p_today = el día en el móvil de quien pregunta. Por persona: totales de la semana, del mes y de siempre, y días seguidos.
+-- p_today = el día en el móvil de quien pregunta. Por persona: totales de la semana, del mes y de siempre, días seguidos
+-- y las últimas 9 semanas una a una (desde que existe la unidad), para la prueba de la semana.
 create or replace function public.instr_board(g uuid, p_today date default current_date) returns jsonb
 language plpgsql security definer stable set search_path = public as $$
 declare t date := least(greatest(p_today, current_date - 1), current_date + 1); r jsonb;
@@ -164,6 +165,15 @@ begin
     select user_id, jsonb_object_agg(key, a) as a, coalesce(jsonb_object_agg(key, m) filter (where m is not null), '{}') as m,
       coalesce(jsonb_object_agg(key, w) filter (where w is not null), '{}') as w
     from sums group by user_id
+  ), wk as (
+    select user_id, date_trunc('week', day)::date as w, key, sum(v) as v from vals group by 1, 2, 3
+    union all
+    select d.user_id, date_trunc('week', d.day)::date, 'days', count(*) from public.instr_days d join mem on mem.user_id = d.user_id where d.day <= t group by 1, 2
+  ), wks as (
+    select user_id, jsonb_object_agg(w, s) as weeks from (
+      select user_id, w, jsonb_object_agg(key, v) as s from wk
+      where w > date_trunc('week', t)::date - 63 and w >= (select date_trunc('week', created_at)::date from public.instr_groups where id = g)
+      group by user_id, w) q group by user_id
   ), isl as (
     select d.user_id, d.day, d.day - (row_number() over (partition by d.user_id order by d.day))::int as grp
     from public.instr_days d join mem on mem.user_id = d.user_id where d.day <= t
@@ -176,8 +186,8 @@ begin
     'group', (select jsonb_build_object('id', x.id, 'name', x.name, 'code', x.code) from public.instr_groups x where x.id = g),
     'members', coalesce(jsonb_agg(jsonb_build_object('id', mem.user_id, 'name', mem.name, 'avatar', mem.avatar, 'me', mem.user_id = auth.uid(),
       'streak', coalesce(streak.cur, 0), 'best', coalesce(streak.best, 0),
-      'week', coalesce(tot.w, '{}'), 'month', coalesce(tot.m, '{}'), 'all', coalesce(tot.a, '{}')) order by mem.joined_at), '[]'))
-  into r from mem left join tot on tot.user_id = mem.user_id left join streak on streak.user_id = mem.user_id;
+      'week', coalesce(tot.w, '{}'), 'month', coalesce(tot.m, '{}'), 'all', coalesce(tot.a, '{}'), 'weeks', coalesce(wks.weeks, '{}')) order by mem.joined_at), '[]'))
+  into r from mem left join tot on tot.user_id = mem.user_id left join streak on streak.user_id = mem.user_id left join wks on wks.user_id = mem.user_id;
   return r;
 end; $$;
 
