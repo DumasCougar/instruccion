@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.12.0';
+const APP_VERSION = '0.13.0';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -893,8 +893,25 @@ async function checkAccess() {
   if (st.prueba_terminada) throw new Error('Tu prueba de 30 días ha terminado. El administrador ya está avisado.');
   const me = await cloud.rpc('rancho_me').catch(() => null);
   isAdmin = !!me?.admin; store.set('admin', isAdmin);
-  if (st.avanzada || st.rancho || me?.admin) { userName = me?.name || userName; return true; }
-  throw new Error('Tu cuenta necesita Avanzada o Rancho activos para entrar en Instrucción.');
+  if (st.instruccion || me?.admin) { userName = me?.name || userName; return true; }
+  if (st.instruccion_suspendida) throw new Error('Tu acceso a Instrucción está suspendido. Habla con el administrador.');
+  if (!st.avanzada && !st.rancho) throw new Error('Tu cuenta no tiene acceso a Instrucción. Pídelo abajo.');
+  await offerInstruccion(st.avanzada ? 'Avanzada' : 'Rancho');
+  userName = me?.name || userName; return true;
+}
+// Quien ya usa otra app de la familia puede activarse Instrucción con un botón (misma cuenta)
+function offerInstruccion(tiene) {
+  return new Promise((ok, no) => {
+    let yes = false;
+    const b = openSheet(`<h2>¡Ya tienes ${tiene}!</h2><p style="margin:8px 0 16px">Con tu misma cuenta puedes usar también <b>Instrucción</b>: el Sargento te prepara cada día el entrenamiento, en casa o en el gimnasio.</p>
+      <div class="actions"><button class="btn primary" id="oYes">Activar Instrucción</button><button class="btn ghost" id="oNo">Ahora no</button></div>`, () => { if (!yes) no(new Error('Cuando quieras activarla, vuelve a entrar.')); });
+    b.querySelector('#oNo').onclick = closeSheet;
+    b.querySelector('#oYes').onclick = async e => {
+      e.target.disabled = true;
+      try { await cloud.rpc('instr_self_join'); yes = true; closeSheet(); ok(true); }
+      catch (err) { yes = true; closeSheet(); no(err); }
+    };
+  });
 }
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault(); const btn = $('lBtn'); btn.disabled = true; btn.textContent = 'Entrando…'; $('lMsg').textContent = '';

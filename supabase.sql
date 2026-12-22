@@ -38,11 +38,11 @@ alter table public.instr_days enable row level security;
 revoke all on public.instr_groups, public.instr_members, public.instr_days, public.instr_avatars from anon, authenticated;
 
 -- ---------------------------------------------------------------- acceso (el mismo que para entrar en Instrucción)
+-- La tabla instr_access y su gestión están en el repositorio rancho (supabase.sql, v1.20.0): ejecutar antes aquel.
 create or replace function public.instr_ok() returns boolean
 language sql security definer stable set search_path = public as $$
   select auth.uid() is not null and (public.is_admin()
-    or coalesce((select approved from public.profiles where id = auth.uid()), false)
-    or exists (select 1 from public.rancho_access where user_id = auth.uid() and approved));
+    or exists (select 1 from public.instr_access where user_id = auth.uid() and approved));
 $$;
 create or replace function public.instr_in(g uuid) returns boolean
 language sql security definer stable set search_path = public as $$

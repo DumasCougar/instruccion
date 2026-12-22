@@ -10,7 +10,7 @@ window.InstruccionDemo = function () {
   const find = id => get('groups', []).find(g => g.id === id);
   const edit = (id, f) => { const L = get('groups', []); f(L.find(g => g.id === id)); set('groups', L); };
   const FN = {
-    apps_status: () => ({ avanzada: true, rancho: true }),
+    apps_status: () => ({ avanzada: true, rancho: true, instruccion: true }),
     rancho_me: () => ({ ok: true, admin: true, name: 'Raúl' }),
     instr_my_groups: () => get('groups', []),
     instr_create_group: a => { const g = { id: 'g' + Date.now(), name: a.p_name.trim() || 'Mi unidad', code: code() }; set('groups', [...get('groups', []), g]); return g.id; },
