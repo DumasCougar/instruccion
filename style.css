@@ -172,7 +172,6 @@ input[type=checkbox]{accent-color:var(--navy)}
 .addrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .code{font-size:30px;font-weight:800;letter-spacing:.24em;text-align:center;padding:12px 0 12px .24em;background:#F4E8D6;border-radius:12px}
 .person{display:flex;align-items:center;gap:10px;padding:8px 0;font-weight:600}
-.pav{flex:none;width:36px;height:36px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
 .rk{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left}
 .rk:first-child,.between+.rk{border-top:0}
 .rk b{display:block;font-size:15px;font-weight:700}
@@ -190,3 +189,15 @@ input[type=checkbox]{accent-color:var(--navy)}
 .markrow input{flex:none;width:112px;text-align:right}
 .markrow .btn{flex:none;padding:0 12px}
 .fin{width:100%;max-width:360px}
+
+/* avatares y varios grupos (0.9.0) */
+.av{flex:none;display:block;width:38px;height:38px;border-radius:50%;overflow:hidden;background:#EFEBE0}
+.av svg,.avatar svg,.avbig svg{display:block;width:100%;height:100%}
+.av.none{border:1.5px dashed #cfc8b8;background:none}
+.av.more{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.avs{flex:none;display:flex}.avs .av{border:2px solid #fff;margin-left:-12px}.avs .av:first-child{margin-left:-2px}
+.avatar{padding:0;overflow:hidden}
+.avbig{width:170px;height:170px;margin:0 auto;border-radius:50%;overflow:hidden}
+.rk{justify-content:flex-start}.rk-me{margin-left:auto}
+.rkp{align-items:center}.rkn{width:28px}
+#gMore{flex:none;white-space:nowrap}

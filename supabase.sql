@@ -1,4 +1,4 @@
--- Instrucción · grupos y clasificación (v0.8.0)
+-- Instrucción · grupos y clasificación (v0.9.0)
 -- Va en el mismo proyecto de Supabase que Avanzada y Rancho, con tablas propias (instr_*). No toca nada de las otras apps.
 -- Los grupos se conectan igual que los hogares de Rancho: código de 6 letras o enlace.
 -- Pegar entero en Supabase → SQL Editor → New query → Run. Se puede ejecutar más de una vez.
@@ -26,10 +26,16 @@ create table if not exists public.instr_days (
   updated_at timestamptz not null default now(),
   primary key (user_id, day)
 );
+-- Avatar elegido (8 cifras). Quien no elige, lleva el que le dibuja la app a partir de su cuenta.
+create table if not exists public.instr_avatars (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  avatar text not null check (avatar ~ '^[0-9]{8}$')
+);
+alter table public.instr_avatars enable row level security;
 alter table public.instr_groups enable row level security;
 alter table public.instr_members enable row level security;
 alter table public.instr_days enable row level security;
-revoke all on public.instr_groups, public.instr_members, public.instr_days from anon, authenticated;
+revoke all on public.instr_groups, public.instr_members, public.instr_days, public.instr_avatars from anon, authenticated;
 
 -- ---------------------------------------------------------------- acceso (el mismo que para entrar en Instrucción)
 create or replace function public.instr_ok() returns boolean
@@ -126,6 +132,14 @@ begin
   end loop;
 end; $$;
 
+create or replace function public.instr_set_avatar(p_avatar text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.instr_ok() then raise exception 'Sin acceso a Instrucción'; end if;
+  if p_avatar is null or p_avatar !~ '^[0-9]{8}$' then raise exception 'Avatar no válido'; end if;
+  insert into public.instr_avatars (user_id, avatar) values (auth.uid(), p_avatar) on conflict (user_id) do update set avatar = excluded.avatar;
+end; $$;
+
 -- ---------------------------------------------------------------- clasificación del grupo
 -- p_today = el día en el móvil de quien pregunta. Por persona: totales de la semana, del mes y de siempre, y días seguidos.
 create or replace function public.instr_board(g uuid, p_today date default current_date) returns jsonb
@@ -134,8 +148,9 @@ declare t date := least(greatest(p_today, current_date - 1), current_date + 1); 
 begin
   if not public.instr_in(g) then raise exception 'No perteneces a ese grupo'; end if;
   with mem as (
-    select m.user_id, m.joined_at, coalesce(nullif(p.name, ''), split_part(u.email, '@', 1), 'Soldado') as name
+    select m.user_id, m.joined_at, coalesce(nullif(p.name, ''), split_part(u.email, '@', 1), 'Soldado') as name, a.avatar
     from public.instr_members m join auth.users u on u.id = m.user_id left join public.profiles p on p.id = m.user_id
+      left join public.instr_avatars a on a.user_id = m.user_id
     where m.group_id = g
   ), vals as (
     select d.user_id, d.day, e.key, e.value::text::numeric as v
@@ -159,7 +174,7 @@ begin
   )
   select jsonb_build_object(
     'group', (select jsonb_build_object('id', x.id, 'name', x.name, 'code', x.code) from public.instr_groups x where x.id = g),
-    'members', coalesce(jsonb_agg(jsonb_build_object('id', mem.user_id, 'name', mem.name, 'me', mem.user_id = auth.uid(),
+    'members', coalesce(jsonb_agg(jsonb_build_object('id', mem.user_id, 'name', mem.name, 'avatar', mem.avatar, 'me', mem.user_id = auth.uid(),
       'streak', coalesce(streak.cur, 0), 'best', coalesce(streak.best, 0),
       'week', coalesce(tot.w, '{}'), 'month', coalesce(tot.m, '{}'), 'all', coalesce(tot.a, '{}')) order by mem.joined_at), '[]'))
   into r from mem left join tot on tot.user_id = mem.user_id left join streak on streak.user_id = mem.user_id;
@@ -169,7 +184,7 @@ end; $$;
 -- ---------------------------------------------------------------- permisos
 revoke execute on function public.instr_ok(), public.instr_in(uuid), public.instr_my_groups(), public.instr_create_group(text),
   public.instr_join(text), public.instr_leave(uuid), public.instr_rename(uuid, text), public.instr_new_code(uuid),
-  public.instr_sync(jsonb, boolean), public.instr_board(uuid, date) from public, anon;
+  public.instr_sync(jsonb, boolean), public.instr_set_avatar(text), public.instr_board(uuid, date) from public, anon;
 grant execute on function public.instr_my_groups(), public.instr_create_group(text), public.instr_join(text), public.instr_leave(uuid),
-  public.instr_rename(uuid, text), public.instr_new_code(uuid), public.instr_sync(jsonb, boolean), public.instr_board(uuid, date) to authenticated;
+  public.instr_rename(uuid, text), public.instr_new_code(uuid), public.instr_sync(jsonb, boolean), public.instr_set_avatar(text), public.instr_board(uuid, date) to authenticated;
 notify pgrst, 'reload schema';

@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.8.0';
+const APP_VERSION = '0.9.0';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -435,7 +435,7 @@ window.addEventListener('popstate', () => {
 armBack();
 function render() {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  $('meBtn').textContent = (userName || session?.user?.email || '?').trim().slice(0, 2).toUpperCase();
+  $('meBtn').innerHTML = myFace();
   if (!D.profile) { $('view').innerHTML = `<div class="card">${sarge('Recluta, antes de nada tengo que conocerte. Son dos minutos.')}<button class="btn primary wide" id="goOn">Empezar el alta</button></div>`; $('goOn').onclick = () => onboarding(); return; }
   ensureWeek();
   ({ hoy: viewToday, semana: viewWeek, gym: viewGym, grupo: viewGroup, progreso: viewProgress }[tab] || viewToday)();
@@ -829,6 +829,7 @@ $('meBtn').onclick = () => TrincheraCuenta.open({
   app: 'instruccion', version: APP_VERSION + (DEMO ? ' · DEMO' : ''), name: userName, email: session?.user?.email, admin: isAdmin, trialDays,
   own: [
     { icon: '📋', label: 'Mi perfil', fn: () => onboarding(true) },
+    { icon: '🙂', label: 'Mi avatar', fn: () => avatarSheet() },
     groupsReady && { icon: '🏅', label: 'Mi grupo', fn: () => grp ? groupSheet() : goTab('grupo') },
     { icon: '🎺', label: 'Diana', fn: () => { if (D?.profile) Diana.settings(); else toast('Primero rellena tu perfil'); } },
     { icon: D?.profile?.voice === false ? '🔇' : '🔊', label: 'Voz', sub: D?.profile?.voice === false ? 'apagada' : 'encendida',
