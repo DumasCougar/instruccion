@@ -145,7 +145,7 @@ async function fetchBoard(id) {
     keepBoard(id, b);
     // el resto de tus grupos, para ver de un vistazo cómo vas en cada uno
     await Promise.all(groups.filter(g => g.id !== id).map(async g => { try { keepBoard(g.id, await cloud.rpc('instr_board', { g: g.id, p_today: todayIso() })); } catch {} }));
-  } catch (err) { if (/no perteneces/i.test(err.message)) { await loadGroups().catch(() => {}); render(); } else if (!board) toast(navigator.onLine ? err.message : 'Sin conexión: no se puede ver el grupo'); }
+  } catch (err) { if (/no perteneces/i.test(err.message)) { await loadGroups().catch(() => {}); render(); } else if (!board) toast(navigator.onLine ? err.message : 'Sin conexión: no se puede ver la unidad'); }
 }
 
 function keepBoard(id, b) {
@@ -201,7 +201,7 @@ function groupRow(g) {
 function viewGroup() {
   if (!grp) return viewNoGroup();
   const head = `<div class="week">${groups.map(groupRow).join('')}
-    <div class="between"><span class="soft small">${groups.length > 1 ? 'Lo que haces cuenta en todos tus grupos.' : 'Puedes competir en varios grupos a la vez.'}</span><button class="btn link" id="gMore">+ Otro grupo</button></div></div>`;
+    <div class="between"><span class="soft small">${groups.length > 1 ? 'Lo que haces cuenta en todas tus unidades.' : 'Puedes competir en varias unidades a la vez.'}</span><button class="btn link" id="gMore">+ Otra unidad</button></div></div>`;
   const wire = () => {
     $('view').querySelectorAll('.grow').forEach(b => b.onclick = () => { if (b.dataset.g === grp.id) return groupSheet(); pickGroup(b.dataset.g); render(); refreshBoard(); });
     $('gMore').onclick = otherGroupSheet;
@@ -234,33 +234,33 @@ function rankSheet(k) {
 
 // ------------------------------------------------------------------ crear, invitar y unirse (como en Rancho)
 function viewNoGroup() {
-  $('view').innerHTML = `<div class="card navy">${sarge('Solo se entrena. En pelotón se compite. Monta tu grupo y a ver quién manda.')}</div>
-    <div class="card"><h2>Tu grupo</h2><p class="soft">Compite con tu familia o tus amigos: sentadillas, flexiones, días seguidos, kilómetros andando o en bici.</p>
-      <button class="btn primary wide" id="gNew">Crear mi grupo</button></div>
+  $('view').innerHTML = `<div class="card navy">${sarge('Solo se entrena. En pelotón se compite. Monta tu unidad y a ver quién manda.')}</div>
+    <div class="card"><h2>Tu unidad</h2><p class="soft">Compite con tu familia o tus amigos: sentadillas, flexiones, días seguidos, kilómetros andando o en bici.</p>
+      <button class="btn primary wide" id="gNew">Crear mi unidad</button></div>
     <div class="card"><h3>¿Te han invitado?</h3><p class="soft small">Escribe el código que te han pasado.</p>
-      <div class="addrow"><input id="gCode" placeholder="Código, p. ej. 7F3A9C" maxlength="6" autocapitalize="characters" autocomplete="off" aria-label="Código del grupo"><button class="btn primary" id="gJoin">Unirme</button></div></div>
+      <div class="addrow"><input id="gCode" placeholder="Código, p. ej. 7F3A9C" maxlength="6" autocapitalize="characters" autocomplete="off" aria-label="Código de la unidad"><button class="btn primary" id="gJoin">Unirme</button></div></div>
     ${marksCard()}`;
   $('gNew').onclick = () => {
-    const b = openSheet(`<h2>Crear grupo</h2><div class="field"><label for="gN">Nombre</label><input id="gN" placeholder="Los del monte" maxlength="60" value="Mi grupo"></div><button class="btn primary wide" id="gOk">Crear</button>`);
+    const b = openSheet(`<h2>Crear unidad</h2><div class="field"><label for="gN">Nombre</label><input id="gN" placeholder="La Guarnición" maxlength="60" value="Mi unidad"></div><button class="btn primary wide" id="gOk">Crear</button>`);
     b.querySelector('#gOk').onclick = () => createGroup(b.querySelector('#gN').value);
   };
   $('gJoin').onclick = () => joinGroup($('gCode').value);
   $('mkGo').onclick = () => marksSheet();
 }
 async function enterGroup(id, msg) { grp = { id }; await loadGroups(); pickGroup(id); closeSheet(); goTab('grupo'); toast(msg); await refreshBoard(); }
-async function createGroup(name) { try { await enterGroup(await cloud.rpc('instr_create_group', { p_name: name }), 'Grupo creado ✓'); if (tab === 'grupo' && board) groupSheet(); } catch (err) { toast(err.message, 5000); } }
+async function createGroup(name) { try { await enterGroup(await cloud.rpc('instr_create_group', { p_name: name }), 'Unidad creada ✓'); if (tab === 'grupo' && board) groupSheet(); } catch (err) { toast(err.message, 5000); } }
 async function joinGroup(code) {
   if (!code || code.trim().length < 6) return toast('Escribe el código de 6 letras');
   try { await enterGroup(await cloud.rpc('instr_join', { p_code: code.trim() }), '¡Ya estás dentro! A competir'); } catch (err) { toast(err.message, 5000); }
 }
 function groupJoinSheet(code) {
-  const b = openSheet(`<h2>Unirte a un grupo</h2><p>Te han invitado con el código:</p><div class="code">${esc(code)}</div>
-    <p class="soft">El grupo verá tu nombre, tu avatar, tus días seguidos y tus totales de repeticiones y kilómetros. Nada más: ni tu peso, ni tu perfil, ni tus rutas.</p>
+  const b = openSheet(`<h2>Unirte a una unidad</h2><p>Te han invitado con el código:</p><div class="code">${esc(code)}</div>
+    <p class="soft">La unidad verá tu nombre, tu avatar, tus días seguidos y tus totales de repeticiones y kilómetros. Nada más: ni tu peso, ni tu perfil, ni tus rutas.</p>
     <div class="actions"><button class="btn primary" id="jOk">Unirme</button><button class="btn ghost" id="jNo">Ahora no</button></div>`);
   b.querySelector('#jOk').onclick = () => joinGroup(code); b.querySelector('#jNo').onclick = closeSheet;
 }
 async function shareInvite() {
-  const url = location.origin + location.pathname + '?unirse=' + grp.code, title = 'Únete a mi grupo en Instrucción';
+  const url = location.origin + location.pathname + '?unirse=' + grp.code, title = 'Únete a mi unidad en Instrucción';
   const text = `Te reto en «${grp.name}», en Instrucción: a ver quién hace más sentadillas, flexiones y kilómetros. Código: ${grp.code}`;
   try { if (navigator.share) { await navigator.share({ title, text, url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(text + '\n' + url); toast('Invitación copiada. Pégala donde quieras', 3500); }
@@ -271,9 +271,9 @@ function askSheet(t, text, ok, fn) {
   b.querySelector('#aOk').onclick = fn; b.querySelector('#aNo').onclick = closeSheet;
 }
 function otherGroupSheet() {
-  const s = openSheet(`<h2>Otro grupo</h2><p class="soft">Sigues en los que ya tienes. Lo que hagas cuenta en todos.</p>
-    <div class="field"><label for="ng">Crear uno nuevo</label><div class="addrow"><input id="ng" placeholder="Nombre" maxlength="60"><button class="btn primary" id="ngOk">Crear</button></div></div>
-    <div class="field"><label for="jc">O unirme con un código</label><div class="addrow"><input id="jc" placeholder="Código" maxlength="6" autocapitalize="characters" autocomplete="off"><button class="btn primary" id="jcOk">Unirme</button></div></div>`);
+  const s = openSheet(`<h2>Otra unidad</h2><p class="soft">Sigues en las que ya tienes. Lo que hagas cuenta en todas.</p>
+    <div class="field"><label for="ng">Crear una nueva</label><div class="addrow"><input id="ng" placeholder="Nombre" maxlength="60"><button class="btn primary" id="ngOk">Crear</button></div></div>
+    <div class="field"><label for="jc">O unirme a otra con un código</label><div class="addrow"><input id="jc" placeholder="Código" maxlength="6" autocapitalize="characters" autocomplete="off"><button class="btn primary" id="jcOk">Unirme</button></div></div>`);
   s.querySelector('#ngOk').onclick = () => createGroup(s.querySelector('#ng').value);
   s.querySelector('#jcOk').onclick = () => joinGroup(s.querySelector('#jc').value);
 }
@@ -283,17 +283,17 @@ function groupSheet() {
   const b = openSheet(`<h2>${esc(grp.name)}</h2>
     <div class="field"><label>Quién está</label><div>${M.map(m => `<div class="person">${face(m)}<span>${esc(m.name)}</span>${m.me ? '<span class="pill">Tú</span>' : ''}</div>`).join('')}</div></div>
     <div class="field"><label>Invitar</label><div class="code">${esc(grp.code)}</div></div>
-    <p class="soft small">Quien tenga cuenta en Avanzada o Rancho puede entrar con este código o con el enlace. El grupo ve el nombre, el avatar, los días seguidos y los totales de cada uno; nada más.</p>
+    <p class="soft small">Quien tenga cuenta en Avanzada o Rancho puede entrar con este código o con el enlace. La unidad ve el nombre, el avatar, los días seguidos y los totales de cada uno; nada más.</p>
     <button class="btn primary wide" id="inv">Enviar invitación</button>
-    <div class="actions"><button class="btn ghost" id="gRen">Renombrar</button><button class="btn ghost" id="gCod">Cambiar código</button><button class="btn ghost" id="gOut">Salir del grupo</button></div>`);
+    <div class="actions"><button class="btn ghost" id="gRen">Renombrar</button><button class="btn ghost" id="gCod">Cambiar código</button><button class="btn ghost" id="gOut">Salir de la unidad</button></div>`);
   const fail = err => toast(err.message, 5000);
   b.querySelector('#inv').onclick = shareInvite;
   b.querySelector('#gRen').onclick = () => {
-    const s = openSheet(`<h2>Renombrar grupo</h2><input id="rn" value="${esc(grp.name)}" maxlength="60" aria-label="Nombre del grupo"><button class="btn primary wide" id="rnOk">Guardar</button>`);
+    const s = openSheet(`<h2>Renombrar unidad</h2><input id="rn" value="${esc(grp.name)}" maxlength="60" aria-label="Nombre de la unidad"><button class="btn primary wide" id="rnOk">Guardar</button>`);
     s.querySelector('#rnOk').onclick = async () => { try { await cloud.rpc('instr_rename', { g: grp.id, p_name: s.querySelector('#rn').value }); closeSheet(); await refreshBoard(); } catch (err) { fail(err); } };
   };
   b.querySelector('#gCod').onclick = () => askSheet('¿Cambiar el código?', 'El código y el enlace de invitación anteriores dejarán de funcionar. Quien ya está dentro sigue dentro.', 'Cambiar', async () => { try { grp.code = await cloud.rpc('instr_new_code', { g: grp.id }); await refreshBoard(); groupSheet(); } catch (err) { fail(err); } });
-  b.querySelector('#gOut').onclick = () => askSheet('¿Salir del grupo?', M.length > 1 ? 'Dejarás de ver la clasificación y el grupo dejará de ver tus marcas. Puedes volver con el código.' : 'Eres la única persona: el grupo se borrará. Tus marcas no se pierden.', 'Salir', async () => {
+  b.querySelector('#gOut').onclick = () => askSheet('¿Salir de la unidad?', M.length > 1 ? 'Dejarás de ver la clasificación y la unidad dejará de ver tus marcas. Puedes volver con el código.' : 'Eres la única persona: la unidad se borrará. Tus marcas no se pierden.', 'Salir', async () => {
     try { await cloud.rpc('instr_leave', { g: grp.id }); grp = null; board = null; await loadGroups(); store.set(gKey('boards'), boards); closeSheet(); goTab('grupo'); } catch (err) { fail(err); }
   });
 }

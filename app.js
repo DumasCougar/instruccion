@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.9.0';
+const APP_VERSION = '0.9.1';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -830,7 +830,7 @@ $('meBtn').onclick = () => TrincheraCuenta.open({
   own: [
     { icon: '📋', label: 'Mi perfil', fn: () => onboarding(true) },
     { icon: '🙂', label: 'Mi avatar', fn: () => avatarSheet() },
-    groupsReady && { icon: '🏅', label: 'Mi grupo', fn: () => grp ? groupSheet() : goTab('grupo') },
+    groupsReady && { icon: '🏅', label: 'Mi unidad', fn: () => grp ? groupSheet() : goTab('grupo') },
     { icon: '🎺', label: 'Diana', fn: () => { if (D?.profile) Diana.settings(); else toast('Primero rellena tu perfil'); } },
     { icon: D?.profile?.voice === false ? '🔇' : '🔊', label: 'Voz', sub: D?.profile?.voice === false ? 'apagada' : 'encendida',
       fn: () => { if (D.profile) { D.profile.voice = D.profile.voice === false; save(); } toast('Voz ' + (D.profile?.voice === false ? 'apagada' : 'encendida')); } },

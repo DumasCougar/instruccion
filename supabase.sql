@@ -1,4 +1,4 @@
--- Instrucción · grupos y clasificación (v0.9.0)
+-- Instrucción · grupos y clasificación (v0.9.1)
 -- Va en el mismo proyecto de Supabase que Avanzada y Rancho, con tablas propias (instr_*). No toca nada de las otras apps.
 -- Los grupos se conectan igual que los hogares de Rancho: código de 6 letras o enlace.
 -- Pegar entero en Supabase → SQL Editor → New query → Run. Se puede ejecutar más de una vez.
@@ -6,7 +6,7 @@
 -- ---------------------------------------------------------------- tablas (solo se llega a ellas por las funciones de abajo)
 create table if not exists public.instr_groups (
   id uuid primary key default gen_random_uuid(),
-  name text not null default 'Mi grupo',
+  name text not null default 'Mi unidad',
   code text not null unique default upper(substr(md5(random()::text), 1, 6)),
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now()
@@ -62,7 +62,7 @@ language plpgsql security definer set search_path = public as $$
 declare g uuid;
 begin
   if not public.instr_ok() then raise exception 'Sin acceso a Instrucción'; end if;
-  insert into public.instr_groups (name, created_by) values (left(coalesce(nullif(trim(p_name), ''), 'Mi grupo'), 60), auth.uid()) returning id into g;
+  insert into public.instr_groups (name, created_by) values (left(coalesce(nullif(trim(p_name), ''), 'Mi unidad'), 60), auth.uid()) returning id into g;
   insert into public.instr_members (group_id, user_id) values (g, auth.uid());
   return g;
 end; $$;
@@ -73,7 +73,7 @@ declare g uuid;
 begin
   if not public.instr_ok() then raise exception 'Sin acceso a Instrucción'; end if;
   select id into g from public.instr_groups where code = upper(trim(p_code));
-  if g is null then raise exception 'No existe ningún grupo con ese código'; end if;
+  if g is null then raise exception 'No existe ninguna unidad con ese código'; end if;
   insert into public.instr_members (group_id, user_id) values (g, auth.uid()) on conflict do nothing;
   return g;
 end; $$;
@@ -89,15 +89,15 @@ end; $$;
 create or replace function public.instr_rename(g uuid, p_name text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if not public.instr_in(g) then raise exception 'No perteneces a ese grupo'; end if;
-  update public.instr_groups set name = left(coalesce(nullif(trim(p_name), ''), 'Mi grupo'), 60) where id = g;
+  if not public.instr_in(g) then raise exception 'No perteneces a esa unidad'; end if;
+  update public.instr_groups set name = left(coalesce(nullif(trim(p_name), ''), 'Mi unidad'), 60) where id = g;
 end; $$;
 
 create or replace function public.instr_new_code(g uuid) returns text
 language plpgsql security definer set search_path = public as $$
 declare c text := upper(substr(md5(random()::text), 1, 6));
 begin
-  if not public.instr_in(g) then raise exception 'No perteneces a ese grupo'; end if;
+  if not public.instr_in(g) then raise exception 'No perteneces a esa unidad'; end if;
   update public.instr_groups set code = c where id = g;
   return c;
 end; $$;
@@ -146,7 +146,7 @@ create or replace function public.instr_board(g uuid, p_today date default curre
 language plpgsql security definer stable set search_path = public as $$
 declare t date := least(greatest(p_today, current_date - 1), current_date + 1); r jsonb;
 begin
-  if not public.instr_in(g) then raise exception 'No perteneces a ese grupo'; end if;
+  if not public.instr_in(g) then raise exception 'No perteneces a esa unidad'; end if;
   with mem as (
     select m.user_id, m.joined_at, coalesce(nullif(p.name, ''), split_part(u.email, '@', 1), 'Soldado') as name, a.avatar
     from public.instr_members m join auth.users u on u.id = m.user_id left join public.profiles p on p.id = m.user_id
