@@ -222,3 +222,14 @@ input[type=checkbox]{accent-color:var(--navy)}
 
 /* pedir acceso (0.11.0) */
 #askDone{display:flex;flex-direction:column;gap:12px}#askDone[hidden],.login form[hidden]{display:none}.login form .btn.link{align-self:center;min-height:44px}
+
+/* más deportes (0.12.0) */
+.wk-n.halo{paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round}
+@media (prefers-reduced-motion:no-preference){
+.wk-spin{animation:wkspin 1.6s infinite linear}
+.wk-crawl{animation:wkcrawl .9s infinite alternate ease-in-out;transform-origin:-6px -9px}
+.wk-kick{animation:wkkick .5s infinite alternate}
+}
+@keyframes wkspin{to{transform:rotate(360deg)}}
+@keyframes wkcrawl{from{transform:rotate(-34deg)}to{transform:rotate(30deg)}}
+@keyframes wkkick{to{opacity:.35}}

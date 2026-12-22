@@ -110,7 +110,7 @@ async function loadGroups() {
   Object.keys(boards).forEach(id => { if (!groups.some(g => g.id === id)) delete boards[id]; });
   board = boards[grp?.id] || null;
 }
-function pickGroup(id) { grp = groups.find(g => g.id === id) || grp; store.set(gKey('grp'), grp?.id || null); board = boards[grp?.id] || null; wkOff = 0; wkScene = null; }
+function pickGroup(id) { grp = groups.find(g => g.id === id) || grp; store.set(gKey('grp'), grp?.id || null); board = boards[grp?.id] || null; wkOff = 0; }
 let lastSync = '', syncing = null;
 /** Sube las marcas de las dos últimas semanas; la primera vez en este móvil, también lo antiguo sin pisar nada. */
 function syncDays() { return syncing = (syncing || Promise.resolve()).then(syncNow, syncNow); }

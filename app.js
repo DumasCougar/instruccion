@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.11.0';
+const APP_VERSION = '0.12.0';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -864,7 +864,7 @@ addEventListener('message', e => {
   if (e.data?.type === 'usuarios-close') { document.getElementById('usersFrame')?.remove(); document.body.style.overflow = ''; }
 });
 $('lVer').textContent = 'Versión ' + APP_VERSION + (DEMO ? ' · DEMO' : '');
-function showLogin(msg) { closeSheet(); $('app').hidden = true; $('login').hidden = false; $('lMsg').textContent = msg || ''; askMode(false); window.TrincheraCuenta?.welcome('instruccion', () => askMode(true)); }
+function showLogin(msg) { closeSheet(); $('app').hidden = true; $('login').hidden = false; $('lMsg').textContent = msg || ''; askMode(false); window.TrincheraCuenta?.welcome?.('instruccion', () => askMode(true)); }
 // Pedir acceso sin tener cuenta: llega al panel de Usuarios de la familia, como en Rancho
 function askMode(on) {
   $('loginForm').hidden = on; $('askForm').hidden = !on; $('askDone').hidden = true; $('aMsg').textContent = '';
