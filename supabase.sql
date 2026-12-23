@@ -1,4 +1,4 @@
--- Instrucción · grupos, clasificación, retos y galón de honor (v0.14.0)
+-- Instrucción · grupos, clasificación, retos y galón de honor (v0.15.0)
 -- Va en el mismo proyecto de Supabase que Avanzada y Rancho, con tablas propias (instr_*). No toca nada de las otras apps.
 -- Los grupos se conectan igual que los hogares de Rancho: código de 6 letras o enlace.
 -- Pegar entero en Supabase → SQL Editor → New query → Run. Se puede ejecutar más de una vez.
@@ -31,7 +31,7 @@ create table if not exists public.instr_avatars (
   user_id uuid primary key references auth.users(id) on delete cascade,
   avatar text not null check (avatar ~ '^[0-9]{8}$')
 );
--- Retos: alguien de la unidad duda de otro, que tiene 48 h para demostrarlo con el móvil contando.
+-- Retos: alguien de la unidad duda de otro, que tiene 48 h para demostrarlo: repeticiones con el móvil contando o kilómetros con GPS.
 create table if not exists public.instr_duels (
   id uuid primary key default gen_random_uuid(),
   group_id uuid not null references public.instr_groups(id) on delete cascade,
@@ -39,6 +39,7 @@ create table if not exists public.instr_duels (
   to_id uuid not null references auth.users(id) on delete cascade,
   metric text not null,
   target int not null check (target > 0),
+  base numeric not null default 0,   -- km que ya llevaba ese día al recibir el reto
   created_at timestamptz not null default now(),
   expires_at timestamptz not null default now() + interval '48 hours',
   done_at timestamptz
@@ -118,6 +119,12 @@ begin
 end; $$;
 
 -- ---------------------------------------------------------------- marcas de cada día
+-- Kilómetros hechos desde que se recibió un reto (sin contar los que ya llevaba ese día)
+create or replace function public.instr_duel_km(x public.instr_duels) returns numeric
+language sql security definer stable set search_path = public as $$
+  select greatest(0, coalesce(sum((d.stats ->> x.metric)::numeric), 0) - x.base) from public.instr_days d
+  where d.user_id = x.to_id and d.day between (x.created_at at time zone 'Europe/Madrid')::date and (x.expires_at at time zone 'Europe/Madrid')::date;
+$$;
 -- p_days = {"2026-12-22": {"squat": 60, "walk": 5.2}, "2026-12-21": null}. null = ese día no hizo nada (se borra).
 -- p_over = false: solo rellena días que no estén ya guardados.
 create or replace function public.instr_sync(p_days jsonb, p_over boolean default true) returns void
@@ -149,6 +156,9 @@ begin
       insert into public.instr_days (user_id, day, stats) values (auth.uid(), d, s) on conflict do nothing;
     end if;
   end loop;
+  -- los retos de kilómetros se dan por superados solos
+  update public.instr_duels x set done_at = now() where x.to_id = auth.uid() and x.done_at is null and x.expires_at > now()
+    and x.metric in ('walk', 'run', 'bike') and public.instr_duel_km(x) >= x.target;
 end; $$;
 
 create or replace function public.instr_set_avatar(p_avatar text) returns void
@@ -161,6 +171,7 @@ end; $$;
 
 -- ---------------------------------------------------------------- retos: «¡Lo dudo, soldado!»
 -- Qué se le puede discutir a alguien: lo apuntado sin verificar en los últimos 7 días. Se le piden 3 de cada 10 de su mejor día, con tope.
+-- En kilómetros, la mitad de su mejor día del último mes. Marcha se puede pedir siempre; carrera y bici, solo a quien las practica.
 create or replace function public.instr_doubtable(u uuid) returns jsonb
 language sql security definer stable set search_path = public as $$
   select coalesce(jsonb_object_agg(key, target), '{}'::jsonb) from (
@@ -168,7 +179,13 @@ language sql security definer stable set search_path = public as $$
     from (values ('squat', 5, 25), ('push', 5, 15), ('lunge', 6, 20), ('pull', 2, 5), ('burpee', 3, 10), ('abs', 5, 20)) as m(key, low, top)
       join public.instr_days d on d.user_id = u and d.day > current_date - 7
     group by m.key, m.low, m.top
-    having max(coalesce((d.stats ->> m.key)::numeric, 0) - coalesce((d.stats ->> ('v_' || m.key))::numeric, 0)) >= m.low) q;
+    having max(coalesce((d.stats ->> m.key)::numeric, 0) - coalesce((d.stats ->> ('v_' || m.key))::numeric, 0)) >= m.low
+    union all
+    select m.key, least(m.top, greatest(m.low, ceil(coalesce(max((d.stats ->> m.key)::numeric), 0) * .5)))::int
+    from (values ('walk', 2, 8), ('run', 1, 5), ('bike', 5, 25)) as m(key, low, top)
+      left join public.instr_days d on d.user_id = u and d.day > current_date - 30
+    group by m.key, m.low, m.top
+    having m.key = 'walk' or max((d.stats ->> m.key)::numeric) > 0) q;
 $$;
 -- Un reto por persona, unidad y semana
 create or replace function public.instr_may_doubt(g uuid) returns boolean
@@ -187,7 +204,9 @@ begin
   if exists (select 1 from public.instr_duels where group_id = g and to_id = p_to and done_at is null and expires_at > now()) then raise exception 'Ya tiene un reto pendiente'; end if;
   n := (public.instr_doubtable(p_to) ->> p_metric)::int;
   if n is null then raise exception 'Ahí no hay nada que dudar'; end if;
-  insert into public.instr_duels (group_id, from_id, to_id, metric, target) values (g, auth.uid(), p_to, p_metric, n) returning id into i;
+  insert into public.instr_duels (group_id, from_id, to_id, metric, target, base) values (g, auth.uid(), p_to, p_metric, n,
+    case when p_metric in ('walk', 'run', 'bike') then coalesce((select (stats ->> p_metric)::numeric from public.instr_days
+      where user_id = p_to and day = (now() at time zone 'Europe/Madrid')::date), 0) else 0 end) returning id into i;
   return i;
 end; $$;
 create or replace function public.instr_prove(p_id uuid, n int) returns void
@@ -198,6 +217,7 @@ begin
   if d.id is null or not public.instr_in(d.group_id) then raise exception 'Ese reto no es tuyo'; end if;
   if d.done_at is not null then return; end if;
   if d.expires_at < now() then raise exception 'El reto ya ha caducado'; end if;
+  if d.metric in ('walk', 'run', 'bike') then raise exception 'Ese reto se demuestra con GPS'; end if;
   if n is null or n < d.target then raise exception 'No llegas a lo que pide el reto'; end if;
   update public.instr_duels set done_at = now() where id = p_id;
 end; $$;
@@ -251,6 +271,7 @@ begin
     'group', (select jsonb_build_object('id', x.id, 'name', x.name, 'code', x.code) from public.instr_groups x where x.id = g),
     'mayDoubt', public.instr_may_doubt(g),
     'duels', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'from', x.from_id, 'to', x.to_id, 'metric', x.metric, 'target', x.target,
+        'have', case when x.metric in ('walk', 'run', 'bike') and x.done_at is null then public.instr_duel_km(x) end,
         'until', extract(epoch from x.expires_at)::bigint, 'state', case when x.done_at is not null then 'ok' when x.expires_at < now() then 'ko' else 'open' end) order by x.created_at desc), '[]'::jsonb)
       from public.instr_duels x where x.group_id = g and x.created_at > now() - interval '9 days'),
     'members', coalesce(jsonb_agg(jsonb_build_object('id', mem.user_id, 'name', mem.name, 'avatar', mem.avatar, 'me', mem.user_id = auth.uid(),
@@ -265,8 +286,8 @@ end; $$;
 revoke execute on function public.instr_ok(), public.instr_in(uuid), public.instr_my_groups(), public.instr_create_group(text),
   public.instr_join(text), public.instr_leave(uuid), public.instr_rename(uuid, text), public.instr_new_code(uuid),
   public.instr_sync(jsonb, boolean), public.instr_set_avatar(text), public.instr_board(uuid, date),
-  public.instr_doubtable(uuid), public.instr_may_doubt(uuid), public.instr_doubt(uuid, uuid, text), public.instr_prove(uuid, int) from public, anon;
-revoke execute on function public.instr_doubtable(uuid), public.instr_may_doubt(uuid) from authenticated;   -- solo las usan las de arriba
+  public.instr_duel_km(public.instr_duels), public.instr_doubtable(uuid), public.instr_may_doubt(uuid), public.instr_doubt(uuid, uuid, text), public.instr_prove(uuid, int) from public, anon;
+revoke execute on function public.instr_duel_km(public.instr_duels), public.instr_doubtable(uuid), public.instr_may_doubt(uuid) from authenticated;   -- solo las usan las de arriba
 grant execute on function public.instr_my_groups(), public.instr_create_group(text), public.instr_join(text), public.instr_leave(uuid),
   public.instr_rename(uuid, text), public.instr_new_code(uuid), public.instr_sync(jsonb, boolean), public.instr_set_avatar(text), public.instr_board(uuid, date),
   public.instr_doubt(uuid, uuid, text), public.instr_prove(uuid, int) to authenticated;

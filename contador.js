@@ -32,6 +32,8 @@ class RepDetector {
     [this.lo, this.hi] = sens ? [.25, .4] : [.4, .7]; if (sens && this.tilt) this.tilt = this.tilt.map(a => a * .7);
     this.tn = 0; this.wn = 0; this.tLast = -9; this.wLast = -9; this.fast = 0;
   }
+  /** Empieza a contar desde cero con la postura de referencia ya tomada. */
+  go() { this.n = this.tn = this.wn = 0; this.down = this.arm = false; this.tLast = this.wLast = -9; }
   add(t, x, y, z) {
     const m = Math.hypot(x, y, z); if (!(m > 0)) return false;
     if (this.t0 === null) { this.t0 = this.t = t; this.v = [x, y, z]; this.b = [x, y, z]; this.a1 = this.a2 = this.g = m; return false; }
@@ -89,8 +91,14 @@ function countdown(s) {
   const el = $('counter'), h = HOW[C.k]; let left = s; keepAwake();
   el.innerHTML = `<div class="c-mid"><div class="p-phase">Colócate</div><div class="c-n" id="cN">${left}</div></div><div class="actions"><button class="btn ghost" id="cNo">Cancelar</button></div>`;
   $('cNo').onclick = () => endCounter(true);
-  const t = setInterval(() => { left--; if (left > 0) { $('cN').textContent = left; beep(770); return; } clearInterval(t); beep(1200, 400); counting(h.by); }, 1000);
+  const t = setInterval(() => { left--; if (left === 2 && h.by === 'motion') listenMotion(); if (left > 0) { $('cN').textContent = left; beep(770); return; } clearInterval(t); beep(1200, 400); counting(h.by); }, 1000);
   C.timers.push(t);
+}
+/** La postura de referencia se toma en los dos últimos segundos de la cuenta atrás, con la persona quieta. */
+function listenMotion() {
+  const det = C.det = new RepDetector(C.k, C.sens);
+  C.motion = e => { const a = e.accelerationIncludingGravity; if (!a || a.x === null) return; C.seen = true; const f = det.fast, up = det.add(performance.now() / 1000, a.x, a.y, a.z); if (!C.on) return; if (up) oneMore(); else if (det.fast !== f) msgFast(); };
+  window.addEventListener('devicemotion', C.motion);
 }
 function counting(by) {
   const el = $('counter'); C.on = true; C.left = C.secs || 0; C.began = Date.now();
@@ -102,10 +110,8 @@ function counting(by) {
     C.touch = e => { e.preventDefault(); if (e.target.closest('#cEnd')) return; const now = performance.now() / 1000; if (now - C.last < MIN_REP[C.k] * .7) { msgFast(); return; } C.last = now; oneMore(); };
     el.addEventListener('pointerdown', C.touch);
   } else {
-    const det = C.det = new RepDetector(C.k, C.sens); let seen = false;
-    C.motion = e => { const a = e.accelerationIncludingGravity; if (!a || a.x === null) return; seen = true; const f = det.fast; if (det.add(performance.now() / 1000, a.x, a.y, a.z)) oneMore(); else if (det.fast !== f) msgFast(); };
-    window.addEventListener('devicemotion', C.motion);
-    C.timers.push(setTimeout(() => { if (!seen && C) { toast('Este aparato no tiene sensor de movimiento. Hazlo desde el móvil.', 4500); endCounter(true); } }, 2500));
+    C.det.go();
+    C.timers.push(setTimeout(() => { if (C && !C.seen) { toast('Este aparato no tiene sensor de movimiento. Hazlo desde el móvil.', 4500); endCounter(true); } }, 2500));
   }
   if (C.secs) C.timers.push(setInterval(() => { C.left--; if (C.left <= 3 && C.left > 0) beep(770); if (C.left <= 0) { beep(1200, 300); return endCounter(); } $('cT').textContent = clock(C.left); }, 1000));
   // terminar: un segundo pulsado, para que no salte con la nariz ni en el bolsillo

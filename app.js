@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.14.0';
+const APP_VERSION = '0.15.0';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -197,7 +197,7 @@ async function pushCloud() {
   const lim = addDays(todayIso(), -MARK_DAYS); [D.marks, D.ver].forEach(o => Object.keys(o || {}).forEach(d => { if (d <= lim) delete o[d]; }));
   try { await cloud.save(D); store.set('pending', null); } catch { store.set('pending', true); }
   saving = false;
-  if (tab === 'grupo') refreshBoard(); else syncDays();
+  const du = myDuel(); if (tab === 'grupo' || (du && isKm(du.d))) refreshBoard(); else syncDays();
 }
 async function pullCloud() {
   const local = store.get(dataKey(), null);

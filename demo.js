@@ -30,7 +30,7 @@ window.InstruccionDemo = function () {
       const mateWk = [m => ({ [mon]: { ...m.week, days: 2, v_squat: 175, v_push: 40 }, [addDays(mon, -7)]: { days: 5, squat: 220, push: 60, walk: 18 }, [addDays(mon, -14)]: { days: 3, squat: 90, walk: 9 }, [addDays(mon, -21)]: { days: 4, squat: 150, walk: 11 } }), m => ({ [mon]: { ...m.week, days: 1, v_push: 20 }, [addDays(mon, -7)]: { days: 3, push: 150, bike: 41 }, [addDays(mon, -14)]: { days: 5, push: 180, bike: 60, run: 6 }, [addDays(mon, -21)]: { days: 2, bike: 25 } })];
       const pal = L => get('groups', []).findIndex(x => x.id === a.g) % 2 ? L.slice(1) : L;
       const duels = get('duels', DUELS); if (duels.some(x => x.to === 'demo' && x.state === 'ok')) (wk[mon] = wk[mon] || { days: 0 }).duel = 15;
-      return { group: find(a.g), duels, mayDoubt: !duels.some(x => x.from === 'demo'), members: [{ id: 'demo', name: 'Raúl', me: true, streak: n, best: n, week: sum(mondayOf(a.p_today)), month: sum(a.p_today.slice(0, 8) + '01'), all: sum(''), weeks: wk }, ...pal(MATES.map((m, i) => ({ ...m, doubt: [{ push: 5 }, { push: 15, pull: 4 }][MATES.indexOf(m)], weeks: mateWk[i](m) })))] };
+      return { group: find(a.g), duels, mayDoubt: !duels.some(x => x.from === 'demo'), members: [{ id: 'demo', name: 'Raúl', me: true, streak: n, best: n, week: sum(mondayOf(a.p_today)), month: sum(a.p_today.slice(0, 8) + '01'), all: sum(''), weeks: wk }, ...pal(MATES.map((m, i) => ({ ...m, doubt: [{ push: 5, walk: 4 }, { push: 15, pull: 4, walk: 2, bike: 18 }][MATES.indexOf(m)], weeks: mateWk[i](m) })))] };
     },
   };
   return {

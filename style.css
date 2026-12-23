@@ -258,3 +258,8 @@ input[type=checkbox]{accent-color:var(--navy)}
 .hon{display:block;font-size:12.5px;font-weight:600;color:var(--soft)}
 .card.duel{border:2px solid var(--gold)}
 .player{overflow-y:auto}.p-mid{flex:1 0 auto}
+
+/* explicación de los retos (0.15.0) */
+.duh{margin:6px 0 10px;padding-left:22px;display:flex;flex-direction:column;gap:10px}
+.duh li::marker{font-weight:800;color:var(--gold-d)}
+.duh b,.duh span{display:block;line-height:1.45}.duh span{color:var(--soft);font-size:15px}

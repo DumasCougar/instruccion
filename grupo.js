@@ -169,9 +169,11 @@ async function fetchBoard(id) {
 }
 
 function keepBoard(id, b) {
-  const g = groups.find(x => x.id === id); if (!g || !b) return;
+  const g = groups.find(x => x.id === id); if (!g || !b) return; const was = myDuel()?.d;
   boards[id] = b; Object.assign(g, b.group); if (grp?.id === id) { grp = g; board = b; }
-  store.set(gKey('boards'), boards); store.set(gKey('groups'), groups); if (tab === 'grupo') render();
+  store.set(gKey('boards'), boards); store.set(gKey('groups'), groups); const now = myDuel()?.d, quiet = $('player').hidden && $('counter').hidden;
+  if (tab === 'grupo' || (tab === 'hoy' && quiet && (now?.id !== was?.id || now?.have !== was?.have))) render();
+  if (was && isKm(was) && b.duels?.some(d => d.id === was.id && d.state === 'ok')) toast(`Reto superado con GPS. +${DUEL_POINTS} puntos.`, 5000);
 }
 
 // ------------------------------------------------------------------ avatares
