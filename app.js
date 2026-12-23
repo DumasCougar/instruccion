@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.15.0';
+const APP_VERSION = '0.16.0';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -183,7 +183,7 @@ const GYM = {
 
 // ------------------------------------------------------------------ datos del usuario
 let D = null; let userName = ''; let isAdmin = store.get('admin', false);
-const blank = () => ({ v: 1, updatedAt: 0, profile: null, levels: {}, bonus: {}, week: null, log: [], weights: [], records: {}, gym: { table: 'A', custom: [], loads: {} }, marks: {}, ver: {}, rancho: null, alarm: null });
+const blank = () => ({ v: 1, updatedAt: 0, profile: null, levels: {}, bonus: {}, week: null, log: [], weights: [], records: {}, gym: { table: 'A', custom: [], loads: {} }, marks: {}, ver: {}, intensity: 0, weighEvery: 14, rancho: null, alarm: null });
 const dataKey = () => 'data.' + (session?.user?.id || 'x');
 let saveT = null, saving = false;
 function save(remote = true) {
@@ -217,15 +217,22 @@ const ladderFor = p => {
 };
 function exFor(p) {
   const L = ladderFor(p); const lv = clamp(D.levels[p] ?? 0, 0, L.length - 1);
-  const x = L[lv]; const bonus = D.bonus[p] || 0;
-  return Object.assign({ p }, x, x.r ? { r: x.r + bonus } : { t: x.t + bonus * 5 });
+  const I = intensity(), up = I === 2 && lv < L.length - 1, mul = I === 2 ? (up ? 1.2 : 1.4) : I ? 1.2 : 1;   // la máxima sube además de ejercicio
+  const x = L[up ? lv + 1 : lv]; const bonus = up ? 0 : D.bonus[p] || 0;
+  return Object.assign({ p }, x, x.r ? { r: Math.round((x.r + bonus) * mul) } : { t: Math.round((x.t + bonus * 5) * mul / 5) * 5 });
 }
-function presc() {
-  const g = D.profile.goal;
-  if (g === 'grasa') return { mode: 'circuit', work: 40, rest: 20, roundRest: 60 };
-  if (g === 'resistencia') return { mode: 'circuit', work: 45, rest: 15, roundRest: 60 };
-  if (g === 'fuerza') return { mode: 'sets', rest: 75 };
-  return { mode: 'sets', rest: 60 };
+const INTENSITY = { 0: 'Normal', 1: 'Fuerte', 2: 'Máxima' };
+const INT_TEXT = ['', 'Más repeticiones o más tiempo de trabajo y menos descanso.', 'Como «Fuerte» y, además, ejercicios un escalón más difíciles.'];
+/** Con alguna respuesta de salud marcada, el plan sigue siendo suave. */
+const intensity = () => D.profile?.soft ? 0 : clamp(D.intensity || 0, 0, 2);
+const TIMES = [5, 10, 15, 20, 30, 45, 60];
+const minutesOf = day => day?.min || D.profile.minutes || 30;
+function presc(min = 30) {
+  const g = D.profile.goal, I = intensity();
+  if (g === 'grasa') return { mode: 'circuit', work: 40 + I * 5, rest: 20 - I * 5, roundRest: 60 - I * 10 };
+  if (g === 'resistencia') return { mode: 'circuit', work: 45 + I * 5, rest: I ? 10 : 15, roundRest: 60 - I * 10 };
+  if (min <= 15) return { mode: 'sets', rest: min <= 10 ? 20 : 30 };   // sesión corta: se descansa menos para que quepa
+  return { mode: 'sets', rest: (g === 'fuerza' ? 75 : 60) - I * 10 };
 }
 function buildFlow(kind) {
   const steps = [];
@@ -244,18 +251,18 @@ function buildFlow(kind) {
   STRETCH.slice(4, 7).forEach(x => steps.push({ phase: 'Estiramientos', n: x.n, d: x.d, t: x.t }));
   return { variant: 'run', kind: 'run', title: r.title, sub: r.sub, exs: [], steps, mode: 'flow', secs: steps.reduce((a, s) => a + s.t, 0) };
 }
-function buildSession(variant) {
+function buildSession(variant, day) {
   if (['yoga', 'stretch', 'run'].includes(variant)) return buildFlow(variant);
-  const v = VARIANTS[variant] || VARIANTS.A; const P = presc();
+  const v = VARIANTS[variant] || VARIANTS.A; const min = minutesOf(day), P = presc(min), short = min <= 10;
   const exs = v.p.map(exFor);
-  const main = Math.max(8, (D.profile.minutes || 30) - 7) * 60;
+  const main = (short ? min - 1 : Math.max(8, min - 7)) * 60;
   const steps = [];
   const add = (phase, x, extra = {}) => steps.push(Object.assign({ phase, n: x.n, d: x.d, t: x.t, r: x.r }, extra));
-  WARMUP.forEach(x => add('Calentamiento', x));
+  (short ? WARMUP.slice(min <= 5 ? 3 : 2) : WARMUP).forEach(x => add('Calentamiento', x));
   let rounds, sets;
   if (P.mode === 'circuit') {
     const rt = exs.length * (P.work + P.rest) + P.roundRest;
-    rounds = clamp(Math.round(main / rt), 2, 6);
+    rounds = clamp(Math.round(main / rt), min <= 5 ? 1 : 2, 8);
     for (let i = 1; i <= rounds; i++) {
       exs.forEach((x, k) => {
         add(`Ronda ${i} de ${rounds}`, x, { t: P.work, r: undefined, p: x.p });
@@ -264,7 +271,7 @@ function buildSession(variant) {
       if (i < rounds) steps.push({ rest: P.roundRest, long: 1 });
     }
   } else {
-    sets = clamp(Math.round(main / (exs.length * (45 + P.rest))), 2, 5);
+    sets = clamp(Math.round(main / (exs.length * (45 + P.rest))), short ? 1 : 2, 6);
     exs.forEach((x, k) => {
       for (let s = 1; s <= sets; s++) {
         add(`${x.n} · serie ${s} de ${sets}`, x, { p: x.p });
@@ -272,7 +279,7 @@ function buildSession(variant) {
       }
     });
   }
-  COOLDOWN.forEach(x => add('Vuelta a la calma', x));
+  if (!short) COOLDOWN.forEach(x => add('Vuelta a la calma', x));
   steps.forEach((s, i) => { if (s.phase && s.phase.includes('serie')) s.phase = s.phase.replace(/^.* · /, ''); });
   const secs = steps.reduce((a, s) => a + (s.rest || s.t || (s.r ? s.r * 3 + 5 : 0)), 0);
   return { variant, title: v.title, sub: v.sub, exs, steps, rounds, sets, mode: P.mode, P, secs };
@@ -368,7 +375,7 @@ function onboarding(edit) {
     <div class="field"><label>¿Qué buscas?</label>${chipsHtml('goal', GOALS, p.goal)}</div>
     <div class="field"><label>¿Cómo estás ahora?</label>${chipsHtml('level', LEVELS, p.level)}</div>
     <div class="field"><label>Días a la semana</label>${chipsHtml('days', { 2: '2', 3: '3', 4: '4', 5: '5', 6: '6' }, p.days)}</div>
-    <div class="field"><label>Minutos por sesión</label>${chipsHtml('minutes', { 15: '15', 20: '20', 30: '30', 45: '45', 60: '60' }, p.minutes)}</div>
+    <div class="field"><label>Minutos por sesión</label>${chipsHtml('minutes', { 5: '5', 10: '10', 15: '15', 20: '20', 30: '30', 45: '45', 60: '60' }, p.minutes)}</div>
     <div class="field"><label>Además de la instrucción, ¿qué más quieres hacer?</label>${chipsHtml('acts', ACTS, p.acts || ['yoga', 'estiramientos'], true)}</div>
     <div class="field"><label>Material que tienes (si no tienes nada, no marques ninguno)</label>${chipsHtml('equip', EQUIP, p.equip, true)}</div>
     <div class="field"><label>Para calcular lo que debes comer (opcional)</label>
@@ -450,12 +457,15 @@ function viewToday() {
   const name = (userName || '').split(' ')[0];
   let main = '';
   if (d.kind === 'train') {
-    const s = buildSession(d.variant);
+    const s = buildSession(d.variant, d);
     const msg = d.done ? `Instrucción de hoy cumplida${name ? ', ' + name : ''}. Así se hace. Descansa y come bien.` : `${name ? name + ', te' : 'Te'} he preparado la instrucción de hoy. ${Math.round(s.secs / 60)} minutos. Sin excusas.`;
     main = `<div class="card navy">${sarge(msg)}</div>
       <div class="card"><div class="between"><div><div class="eyebrow">Hoy · ${esc(s.title)}</div><h2>${esc(s.sub)}</h2></div>${d.done ? '<span class="pill ok">Hecho ✓</span>' : `<span class="pill gold">${Math.round(s.secs / 60)} min</span>`}</div>
-      <p class="soft small">${s.mode === 'circuit' ? `Circuito: ${s.rounds} rondas de ${s.P.work} s de trabajo y ${s.P.rest} s de descanso.` : `${s.sets} series de cada ejercicio, ${s.P.rest} s de descanso entre series.`}</p>
-      <ul class="exlist">${s.exs.map(x => `<li><i class="exa" data-n="${esc(x.n)}"></i><span>${esc(x.n)}</span><span>${x.r ? (s.mode === 'circuit' ? s.P.work + ' s' : x.r + ' reps') : (s.mode === 'circuit' ? s.P.work : x.t) + ' s'}</span></li>`).join('')}</ul>
+      <p class="soft small">${s.mode === 'circuit' ? `Circuito: ${s.rounds} ${s.rounds === 1 ? 'ronda' : 'rondas'} de ${s.P.work} s de trabajo y ${s.P.rest} s de descanso.` : `${s.sets} ${s.sets === 1 ? 'serie' : 'series'} de cada ejercicio, ${s.P.rest} s de descanso entre series.`}</p>
+      <div class="field"><label>Tiempo para hoy (minutos)</label><div class="chips mini" id="tdMin">${TIMES.map(m => `<button class="chip${m === minutesOf(d) ? ' on' : ''}" data-v="${m}" aria-pressed="${m === minutesOf(d)}">${m}</button>`).join('')}</div></div>
+      ${D.profile.soft ? '' : `<div class="field"><label>Intensidad</label><div class="chips" id="tdInt">${Object.entries(INTENSITY).map(([k, v]) => `<button class="chip${+k === intensity() ? ' on' : ''}" data-v="${k}" aria-pressed="${+k === intensity()}">${v}</button>`).join('')}</div>${intensity() ? `<p class="soft small">${INT_TEXT[intensity()]}</p>` : ''}</div>`}
+      <p class="soft small">Toca un ejercicio para hacerlo más fácil o más difícil.</p>
+      <ul class="exlist">${s.exs.map(x => `<li data-ex="${x.p}" role="button" tabindex="0"><i class="exa" data-n="${esc(x.n)}"></i><span>${esc(x.n)}</span><span>${x.r ? (s.mode === 'circuit' ? s.P.work + ' s' : x.r + ' reps') : (s.mode === 'circuit' ? s.P.work : x.t) + ' s'}</span></li>`).join('')}</ul>
       <button class="btn ${d.done ? 'ghost' : 'primary'} wide" id="goTrain">${d.done ? 'Repetir la sesión' : 'Empezar la instrucción'}</button></div>`;
   } else if (d.kind === 'walk') {
     main = `<div class="card navy">${sarge(d.done ? 'Marcha cumplida. Las piernas lo agradecerán mañana.' : 'Hoy toca marcha. Mínimo 45 minutos a buen paso, y si es por el monte, mejor.')}</div>
@@ -483,7 +493,7 @@ function viewToday() {
   const goal = D.profile.days; const done = weekCount('train'); const walks = weekCount('walk');
   const walkGoal = D.week.days.filter(x => x.kind === 'walk').length;
   const actGoal = D.week.days.filter(x => ['yoga', 'stretch', 'run', 'bike'].includes(x.kind)).length; const acts = weekCount('act');
-  $('view').innerHTML = duelBanner() + main + `
+  $('view').innerHTML = duelBanner() + versusBanner() + main + weighCard() + `
     ${window.Diana ? Diana.card() : ''}
     <div class="card"><div class="eyebrow">Misión de la semana</div>
       <div class="between"><span>${goal} sesiones de instrucción</span><b>${Math.min(done, goal)} / ${goal}</b></div><div class="bar"><i style="width:${Math.min(100, done / goal * 100)}%"></i></div>
@@ -498,6 +508,10 @@ function viewToday() {
       <p class="soft small">Pronto Rancho te preguntará si quieres los menús acordes a Instrucción.</p>
       <div class="actions"><a class="btn gold" href="${RANCHO_URL}" target="_blank" rel="noopener">Abrir Rancho</a>${t ? '' : '<button class="btn ghost" id="toProf">Completar perfil</button>'}</div></div>`;
   $('goTrain')?.addEventListener('click', () => startSession(d.variant, d));
+  const pickChip = (id, f) => { if ($(id)) $(id).onclick = e => { const c = e.target.closest('.chip'); if (c) { f(+c.dataset.v); save(); render(); } }; };
+  pickChip('tdMin', v => { d.min = v; }); pickChip('tdInt', v => { D.intensity = v; });
+  $('view').querySelectorAll('[data-ex]').forEach(li => { li.onclick = () => exSheet(li.dataset.ex); li.onkeydown = e => { if (e.key === 'Enter') exSheet(li.dataset.ex); }; });
+  wireWeigh();
   mountAnims($('view'));
   $('goFlow')?.addEventListener('click', () => startSession(d.kind, d));
   $('walkGo')?.addEventListener('click', () => goAvanzada('walk', d));
@@ -507,15 +521,56 @@ function viewToday() {
   wireMarks(); wireDuels();
   window.Diana && Diana.wire();
 }
+/** Subir o bajar un ejercicio concreto en su escalera de dificultad. */
+function exSheet(p) {
+  const L = ladderFor(p), lv = clamp(D.levels[p] ?? 0, 0, L.length - 1), up = intensity() === 2 && lv < L.length - 1, x = exFor(p), b0 = D.bonus[p] || 0;
+  const at = up ? lv + 1 : lv, top = lv >= L.length - 1;
+  const b = openSheet(`<div class="eyebrow">Escalón ${at + 1} de ${L.length} · ${PATTERN_NAME[p]}</div><h2>${esc(x.n)}</h2><i class="exa big" data-n="${esc(x.n)}"></i><p class="soft">${esc(x.d)}</p>
+    ${up ? '<p class="soft small">Con la intensidad máxima ves un escalón por encima del tuyo.</p>' : ''}
+    <p class="soft small">${at >= L.length - 1 ? 'Es el más difícil que tengo para ti. Puedo pedirte más cantidad.' : `Siguiente escalón: ${esc(L[at + 1].n)}.`}</p>
+    <div class="actions"><button class="btn ghost" id="exLo"${lv || b0 ? '' : ' disabled'}>Más fácil</button><button class="btn primary" id="exHi">Más difícil</button></div>`);
+  mountAnims(b);
+  const set = f => { f(); save(); render(); exSheet(p); };
+  b.querySelector('#exHi').onclick = () => set(() => { if (top) D.bonus[p] = b0 + 2; else { D.levels[p] = lv + 1; D.bonus[p] = 0; } });
+  b.querySelector('#exLo').onclick = () => set(() => { if (b0 > 0) D.bonus[p] = Math.max(0, b0 - 2); else D.levels[p] = Math.max(0, lv - 1); });
+}
+// ------------------------------------------------------------------ la báscula
+const WEIGH = [[14, 'Cada 2 semanas'], [30, 'Cada mes'], [0, 'Nunca']];
+/** Solo se pide a quien ya apuntó su peso alguna vez. */
+function weighDue() {
+  const w = D.weights[D.weights.length - 1], every = D.weighEvery ?? 14, t = todayIso();
+  return !!w && every > 0 && addDays(w.d, every) <= t && !(D.weighSnooze > t);
+}
+function weighCard() {
+  if (!weighDue()) return ''; const w = D.weights[D.weights.length - 1], n = Math.round((Date.parse(todayIso()) - Date.parse(w.d)) / 864e5);
+  return `<div class="card"><div class="eyebrow">Toca báscula</div><p>Tu último peso es de hace ${n} días: <b>${es(w.kg)} kg</b>. Pésate por la mañana y te ajusto las calorías.</p>
+    <div class="row"><input id="wgIn" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="Peso de hoy (kg)" aria-label="Peso de hoy en kilos" style="flex:1"><button class="btn primary" id="wgOk">Apuntar</button></div>
+    <button class="btn link" id="wgNo">Recordármelo en 3 días</button></div>`;
+}
+function wireWeigh() {
+  if (!$('wgOk')) return;
+  $('wgOk').onclick = () => addWeight(parseFloat($('wgIn').value.replace(',', '.')));
+  $('wgNo').onclick = () => { D.weighSnooze = addDays(todayIso(), 3); save(); render(); };
+}
+function addWeight(kg) {
+  if (!(kg > 25 && kg < 260)) return toast('Pon un peso válido');
+  const last = D.weights.filter(x => x.d !== todayIso()).pop(), was = D.rancho?.kcal;
+  D.weights = D.weights.filter(x => x.d !== todayIso()); D.weights.push({ d: todayIso(), kg }); D.weights = D.weights.slice(-200);
+  D.profile.weight = kg; const t = targets(); if (t) D.rancho = Object.assign({ goal: D.profile.goal }, t); save(); render();
+  const df = last ? kg - last.kg : 0;
+  toast(`Peso anotado ✓${last ? ` ${Math.abs(df) < .05 ? 'Igual que la última vez.' : `${df > 0 ? '+' : '−'}${es(Math.abs(df))} kg desde la última vez.`}` : ''}${t && was && was !== t.kcal ? ` Calorías: ${t.kcal.toLocaleString('es-ES')} al día.` : ''}`, 5000);
+}
 function pickExtra() {
   const b = openSheet(`<h2>Sesión extra</h2><p class="soft">Elige qué quieres trabajar hoy.</p>
+    <div class="field"><label>Minutos de instrucción</label><div class="chips mini" id="xMin">${TIMES.map(m => `<button class="chip${m === minutesOf() ? ' on' : ''}" data-m="${m}">${m}</button>`).join('')}</div></div>
     ${Object.entries(VARIANTS).map(([k, v]) => `<button class="day" data-v="${k}"><div class="ico">▲</div><div class="what">${esc(v.title)}<small>${esc(v.sub)}</small></div></button>`).join('')}
     ${['yoga', 'stretch', 'run'].map(k => `<button class="day" data-v="${k}"><div class="ico">${KINDS[k].ico}</div><div class="what">${esc(KINDS[k].t)}<small>${esc(buildFlow(k).sub)}</small></div></button>`).join('')}
     <button class="day" data-v="bike"><div class="ico">◎</div><div class="what">Bici<small>Se graba con Avanzada</small></div></button>
     <button class="day" data-v="walk"><div class="ico">⛰</div><div class="what">Marcha<small>Se graba con Avanzada</small></div></button>`);
+  let xMin; b.querySelector('#xMin').onclick = e => { const c = e.target.closest('.chip'); if (!c) return; xMin = +c.dataset.m; b.querySelectorAll('#xMin .chip').forEach(k => k.classList.toggle('on', k === c)); };
   b.querySelectorAll('[data-v]').forEach(x => x.onclick = () => { closeSheet(); const v = x.dataset.v;
     if (v === 'bike' || v === 'walk') return goAvanzada(v, todayPlan()?.kind === v ? todayPlan() : null);
-    startSession(v, todayPlan()?.kind === v ? todayPlan() : null); });
+    startSession(v, todayPlan()?.kind === v ? todayPlan() : null, xMin); });
 }
 // Marcha o bici: se abre Avanzada grabando (la app de Android si está instalada; si no, la web)
 function goAvanzada(kind, d) {
@@ -558,7 +613,7 @@ function viewWeek() {
   const today = todayIso();
   $('view').innerHTML = `<div class="card navy">${sarge(`Esta es tu semana: ${D.profile.days} instrucciones, marcha con Avanzada y ${(D.profile.acts || []).length ? 'tus actividades' : 'descanso'}. Toca un día para verlo o cambiarlo.`)}</div>
     <div class="week">${D.week.days.map((d, i) => {
-      const s = d.kind === 'train' ? buildSession(d.variant) : null;
+      const s = d.kind === 'train' ? buildSession(d.variant, d) : null;
       return `<button class="day${d.date === today ? ' today' : ''}" data-i="${i}">
         <div class="dn">${DAYS[i]}<small>${+d.date.slice(8)}</small></div>
         <div class="what">${esc(dayLabel(d))}<small>${d.kind === 'train' ? esc(variantOf(d).sub) + ' · ' + Math.round(s.secs / 60) + ' min' : d.kind === 'run' ? esc(buildFlow('run').sub) : esc((KINDS[d.kind] || KINDS.rest).sub)}</small></div>
@@ -582,7 +637,7 @@ function dayDetail(d, i) {
     b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => { d.kind = x.dataset.k; if (d.kind === 'train') d.variant = d.variant || 'A'; save(); closeSheet(); render(); });
     return;
   }
-  const s = buildSession(d.variant);
+  const s = buildSession(d.variant, d);
   const b = openSheet(`<div class="eyebrow">${DAYS_L[i]} ${+d.date.slice(8)} · ${Math.round(s.secs / 60)} min</div><h2>${esc(s.title)}: ${esc(s.sub)}</h2>
     ${['A', 'B'].includes(d.variant) ? `<p class="abnote">Hay dos instrucciones y se van alternando para que cada músculo descanse: la <b>A</b> trabaja piernas, empuje y core; la <b>B</b>, cadera, espalda y core. Hoy toca la <b>${d.variant}</b>.</p>` : ''}
     <ul class="exlist">${s.exs.map(x => `<li><i class="exa" data-n="${esc(x.n)}"></i><span><b>${esc(x.n)}</b><br><small class="soft">${esc(x.d)}</small></span><span>${x.r ? x.r + ' reps' : x.t + ' s'}</span></li>`).join('')}</ul>
@@ -640,8 +695,8 @@ function say(text, append) {
 }
 let wake = null;
 async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
-function startSession(variant, day) {
-  const s = buildSession(variant);
+function startSession(variant, day, min) {
+  const s = buildSession(variant, day || { min });
   P = { s, day, i: 0, doneSteps: new Set(), cnt: {}, secs: {}, left: 0, paused: false, timer: null, started: Date.now() };
   beep(660, 1); keepAwake();
   if (s.kind === 'run') Gps.start();
@@ -819,16 +874,16 @@ function viewProgress() {
       <div class="stats"><div class="stat"><b>${r.n}</b><small>sesiones</small></div><div class="stat"><b>${Math.round(mins / 60)}</b><small>horas</small></div><div class="stat"><b>${streakWeeks()}</b><small>semanas seguidas</small></div></div></div>
     <div class="card"><div class="between"><div class="eyebrow">Peso</div>${lastW ? `<b>${lastW.kg} kg</b>` : ''}</div>
       ${spark(w)}${firstW && lastW && w.length > 1 ? `<p class="soft small">${(lastW.kg - firstW.kg > 0 ? '+' : '') + (lastW.kg - firstW.kg).toFixed(1)} kg desde el ${+firstW.d.slice(8)}/${+firstW.d.slice(5, 7)}</p>` : ''}
-      <div class="row"><input id="wIn" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="Peso de hoy (kg)" aria-label="Peso de hoy en kilos" style="flex:1"><button class="btn primary" id="wAdd">Apuntar</button></div></div>
+      <div class="row"><input id="wIn" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="Peso de hoy (kg)" aria-label="Peso de hoy en kilos" style="flex:1"><button class="btn primary" id="wAdd">Apuntar</button></div>
+      <div class="field"><label>Recordarme que me pese</label><div class="chips" id="wEv">${WEIGH.map(([k, v]) => `<button class="chip${+k === (D.weighEvery ?? 14) ? ' on' : ''}" data-v="${k}" aria-pressed="${+k === (D.weighEvery ?? 14)}">${v}</button>`).join('')}</div></div></div>
     <div class="card"><div class="eyebrow">Récords</div>
       <div class="between"><span>Máximo de flexiones seguidas</span><b>${rec.push?.v ?? '—'}</b></div>
       <div class="between"><span>Plancha más larga</span><b>${rec.plank ? rec.plank.v + ' s' : '—'}</b></div>
       <button class="btn ghost" id="rAdd">Apuntar una prueba</button></div>
     <div class="card"><div class="eyebrow">Últimas sesiones</div>
       <ul class="exlist">${D.log.slice(-10).reverse().map(l => `<li><span>${esc(logLabel(l))}</span><span>${+l.d.slice(8)}/${+l.d.slice(5, 7)} · ${l.min} min</span></li>`).join('') || '<li><span class="soft">Todavía nada. Hoy es buen día.</span></li>'}</ul></div>`;
-  $('wAdd').onclick = () => { const kg = parseFloat($('wIn').value); if (!(kg > 25 && kg < 260)) return toast('Pon un peso válido');
-    D.weights = D.weights.filter(x => x.d !== todayIso()); D.weights.push({ d: todayIso(), kg }); D.weights = D.weights.slice(-200);
-    D.profile.weight = kg; const t = targets(); if (t) D.rancho = Object.assign({ goal: D.profile.goal }, t); save(); render(); toast('Peso anotado ✓'); };
+  $('wAdd').onclick = () => addWeight(parseFloat($('wIn').value.replace(',', '.')));
+  $('wEv').onclick = e => { const c = e.target.closest('.chip'); if (c) { D.weighEvery = +c.dataset.v; D.weighSnooze = ''; save(); render(); } };
   $('rAdd').onclick = () => {
     const b = openSheet(`<h2>Prueba de récord</h2><div class="grid2"><div class="field"><label for="rP">Flexiones seguidas</label><input id="rP" type="number" inputmode="numeric" min="0"></div><div class="field"><label for="rL">Plancha (segundos)</label><input id="rL" type="number" inputmode="numeric" min="0"></div></div><button class="btn primary wide" id="rOk">Guardar</button>`);
     b.querySelector('#rOk').onclick = () => { const p = +b.querySelector('#rP').value, l = +b.querySelector('#rL').value; let nw = [];

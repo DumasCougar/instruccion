@@ -122,7 +122,7 @@ async function groupsStart() {
   const code = store.get('join', null);
   if (code) { store.set('join', null); return groupJoinSheet(code); }
   if (tab === 'grupo') render();
-  await refreshBoard(); if (tab === 'hoy' && $('player').hidden && $('counter').hidden && myDuel()) render();
+  await refreshBoard(); if (tab === 'hoy' && $('player').hidden && $('counter').hidden && (myDuel() || myVersus())) render();
 }
 async function loadGroups() {
   groups = await cloud.rpc('instr_my_groups') || []; store.set(gKey('groups'), groups);
@@ -160,7 +160,7 @@ function refreshBoard() {
 }
 async function fetchBoard(id) {
   try {
-    await syncDays(); await flushDuel();
+    await syncDays(); await flushDuel(); await flushVersus();
     const b = await cloud.rpc('instr_board', { g: id, p_today: todayIso() });
     keepBoard(id, b);
     // el resto de tus grupos, para ver de un vistazo cómo vas en cada uno
@@ -169,11 +169,12 @@ async function fetchBoard(id) {
 }
 
 function keepBoard(id, b) {
-  const g = groups.find(x => x.id === id); if (!g || !b) return; const was = myDuel()?.d;
+  const g = groups.find(x => x.id === id); if (!g || !b) return; const was = myDuel()?.d, key = pendingKey();
   boards[id] = b; Object.assign(g, b.group); if (grp?.id === id) { grp = g; board = b; }
-  store.set(gKey('boards'), boards); store.set(gKey('groups'), groups); const now = myDuel()?.d, quiet = $('player').hidden && $('counter').hidden;
-  if (tab === 'grupo' || (tab === 'hoy' && quiet && (now?.id !== was?.id || now?.have !== was?.have))) render();
+  store.set(gKey('boards'), boards); store.set(gKey('groups'), groups); const quiet = $('player').hidden && $('counter').hidden;
+  if (tab === 'grupo' || (tab === 'hoy' && quiet && pendingKey() !== key)) render();
   if (was && isKm(was) && b.duels?.some(d => d.id === was.id && d.state === 'ok')) toast(`Reto superado con GPS. +${DUEL_POINTS} puntos.`, 5000);
+  if (quiet) versusNews(b);
 }
 
 // ------------------------------------------------------------------ avatares

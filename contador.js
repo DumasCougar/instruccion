@@ -104,7 +104,7 @@ function counting(by) {
   const el = $('counter'); C.on = true; C.left = C.secs || 0; C.began = Date.now();
   el.className = 'counter ' + by;
   el.innerHTML = `<div class="c-mid"><div class="p-phase">${METRICS[C.k].t}</div><div class="c-n" id="cN" role="status">0</div>
-      <p id="cMsg">${C.target ? `Objetivo: ${C.target}` : by === 'touch' ? 'Toca la pantalla en cada bajada' : 'Pitido en cada una que cuento'}</p>${C.secs ? `<b class="c-t" id="cT">${clock(C.left)}</b>` : ''}</div>
+      <p id="cMsg">${C.target ? `Objetivo: ${C.target}` : C.idle ? `Hasta que no puedas más. ${C.idle} segundos parado y se acaba.` : by === 'touch' ? 'Toca la pantalla en cada bajada' : 'Pitido en cada una que cuento'}</p>${C.secs ? `<b class="c-t" id="cT">${clock(C.left)}</b>` : ''}</div>
     <button class="c-end" id="cEnd"><i></i><span>Mantén pulsado para terminar</span></button>`;
   if (by === 'touch') {
     C.touch = e => { e.preventDefault(); if (e.target.closest('#cEnd')) return; const now = performance.now() / 1000; if (now - C.last < MIN_REP[C.k] * .7) { msgFast(); return; } C.last = now; oneMore(); };
@@ -120,8 +120,10 @@ function counting(by) {
   end.onpointerup = end.onpointerleave = end.onpointercancel = off;
   end.onkeydown = e => { if (e.key === 'Enter') endCounter(); };
 }
+/** Al fallo no se descansa: 10 segundos parado y se acaba la serie. */
+function idleGuard() { if (!C?.idle) return; clearTimeout(C.idleT); C.idleT = setTimeout(() => { beep(500, 500); endCounter(); }, C.idle * 1000); C.timers.push(C.idleT); }
 function oneMore() {
-  C.n++; $('cN').textContent = C.n; beep(C.n % 10 ? 880 : 1200, C.n % 10 ? 110 : 320);
+  C.n++; idleGuard(); $('cN').textContent = C.n; beep(C.n % 10 ? 880 : 1200, C.n % 10 ? 110 : 320);
   if (!C.target) return;
   if (C.n === C.target) { $('cMsg').textContent = '¡Objetivo cumplido!'; if (C.auto) { C.on = false; C.timers.push(setTimeout(() => endCounter(), 700)); } }
   else if (C.n < C.target) $('cMsg').textContent = `Te faltan ${C.target - C.n}`;

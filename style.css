@@ -263,3 +263,7 @@ input[type=checkbox]{accent-color:var(--navy)}
 .duh{margin:6px 0 10px;padding-left:22px;display:flex;flex-direction:column;gap:10px}
 .duh li::marker{font-weight:800;color:var(--gold-d)}
 .duh b,.duh span{display:block;line-height:1.45}.duh span{color:var(--soft);font-size:15px}
+
+/* tiempo del día e intensidad (0.16.0) */
+.chips.mini:has(>button){grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr);gap:5px}.chips.mini>.chip{padding:0 2px;font-size:14px}
+.exlist li[data-ex]{cursor:pointer}

@@ -1,4 +1,4 @@
--- Instrucción · grupos, clasificación, retos y galón de honor (v0.15.0)
+-- Instrucción · grupos, clasificación, retos y galón de honor (v0.16.0)
 -- Va en el mismo proyecto de Supabase que Avanzada y Rancho, con tablas propias (instr_*). No toca nada de las otras apps.
 -- Los grupos se conectan igual que los hogares de Rancho: código de 6 letras o enlace.
 -- Pegar entero en Supabase → SQL Editor → New query → Run. Se puede ejecutar más de una vez.
@@ -46,6 +46,23 @@ create table if not exists public.instr_duels (
 );
 create index if not exists instr_duels_group on public.instr_duels (group_id, created_at);
 alter table public.instr_duels enable row level security;
+-- «Al fallo»: los dos hacen una serie hasta no poder más y gana quien haga más. Nadie ve la marca del otro hasta que se cierra.
+create table if not exists public.instr_versus (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.instr_groups(id) on delete cascade,
+  from_id uuid not null references auth.users(id) on delete cascade,
+  to_id uuid not null references auth.users(id) on delete cascade,
+  metric text not null,
+  from_n int,
+  to_n int,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default now() + interval '48 hours',
+  closed_at timestamptz,
+  declined boolean not null default false
+);
+create index if not exists instr_versus_group on public.instr_versus (group_id, created_at);
+alter table public.instr_versus enable row level security;
+revoke all on public.instr_versus from anon, authenticated;
 revoke all on public.instr_duels from anon, authenticated;
 alter table public.instr_avatars enable row level security;
 alter table public.instr_groups enable row level security;
@@ -222,6 +239,50 @@ begin
   update public.instr_duels set done_at = now() where id = p_id;
 end; $$;
 
+-- ---------------------------------------------------------------- «Al fallo»: a ver quién hace más
+create or replace function public.instr_may_versus(g uuid) returns boolean
+language sql security definer stable set search_path = public as $$
+  select not exists (select 1 from public.instr_versus where group_id = g and from_id = auth.uid()
+    and created_at at time zone 'Europe/Madrid' >= date_trunc('week', now() at time zone 'Europe/Madrid'));
+$$;
+create or replace function public.instr_versus_new(g uuid, p_to uuid, p_metric text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare i uuid;
+begin
+  if not public.instr_in(g) then raise exception 'No perteneces a esa unidad'; end if;
+  perform 1 from public.instr_groups where id = g for update;   -- de uno en uno
+  if p_to = auth.uid() or not exists (select 1 from public.instr_members where group_id = g and user_id = p_to) then raise exception 'Elige a alguien de tu unidad'; end if;
+  if p_metric is null or p_metric not in ('squat', 'push', 'lunge', 'pull', 'burpee', 'abs') then raise exception 'Elige un ejercicio de repeticiones'; end if;
+  if not public.instr_may_versus(g) then raise exception 'Ya has lanzado tu «Al fallo» de esta semana'; end if;
+  if exists (select 1 from public.instr_versus where group_id = g and closed_at is null and expires_at > now()
+    and (from_id in (auth.uid(), p_to) or to_id in (auth.uid(), p_to))) then raise exception 'Uno de los dos ya tiene un «Al fallo» abierto'; end if;
+  insert into public.instr_versus (group_id, from_id, to_id, metric) values (g, auth.uid(), p_to, p_metric) returning id into i;
+  return i;
+end; $$;
+-- Cada uno envía su serie una sola vez
+create or replace function public.instr_versus_send(p_id uuid, n int) returns void
+language plpgsql security definer set search_path = public as $$
+declare v public.instr_versus;
+begin
+  select * into v from public.instr_versus where id = p_id and auth.uid() in (from_id, to_id) for update;
+  if v.id is null or not public.instr_in(v.group_id) then raise exception 'Ese reto no es tuyo'; end if;
+  if (v.from_id = auth.uid() and v.from_n is not null) or (v.to_id = auth.uid() and v.to_n is not null) then return; end if;
+  if v.closed_at is not null then raise exception 'El reto ya está cerrado'; end if;
+  if v.expires_at < now() then raise exception 'El reto ya ha caducado'; end if;
+  if n is null or n < 1 or n > 2000 then raise exception 'Marca no válida para el reto'; end if;
+  if v.from_id = auth.uid() then v.from_n := n; else v.to_n := n; end if;
+  update public.instr_versus set from_n = v.from_n, to_n = v.to_n,
+    closed_at = case when v.from_n is not null and v.to_n is not null then now() end where id = p_id;
+end; $$;
+-- Ir al fallo no es para todos ni para cualquier día: quien recibe el reto puede rechazarlo sin perder puntos
+create or replace function public.instr_versus_decline(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.instr_versus set declined = true, closed_at = now()
+    where id = p_id and to_id = auth.uid() and closed_at is null and to_n is null and expires_at > now();
+  if not found then raise exception 'Ese reto ya no se puede rechazar'; end if;
+end; $$;
+
 -- ---------------------------------------------------------------- clasificación del grupo
 -- p_today = el día en el móvil de quien pregunta. Por persona: totales de la semana, del mes y de siempre, días seguidos
 -- y las últimas 9 semanas una a una (desde que existe la unidad), para la prueba de la semana.
@@ -251,9 +312,17 @@ begin
     select user_id, date_trunc('week', day)::date as w, key, sum(v) as v from vals group by 1, 2, 3
     union all
     select d.user_id, date_trunc('week', d.day)::date, 'days', count(*) from public.instr_days d join mem on mem.user_id = d.user_id where d.day <= t group by 1, 2
-    union all   -- reto superado, +15; caducado sin responder, −15
-    select x.to_id, date_trunc('week', coalesce(x.done_at, x.expires_at) at time zone 'Europe/Madrid')::date, 'duel', sum(case when x.done_at is null then -15 else 15 end)
-    from public.instr_duels x join mem on mem.user_id = x.to_id where x.group_id = g and (x.done_at is not null or x.expires_at < now()) group by 1, 2
+    union all
+    select q.u, date_trunc('week', q.at at time zone 'Europe/Madrid')::date, 'duel', sum(q.p) from (
+      -- «Lo dudo»: superado, +15; caducado sin responder, −15
+      select x.to_id as u, coalesce(x.done_at, x.expires_at) as at, case when x.done_at is null then -15 else 15 end as p
+      from public.instr_duels x where x.group_id = g and (x.done_at is not null or x.expires_at < now())
+      union all
+      -- «Al fallo»: quien gana, +15; empate, +10; quien pierde pero da la cara, +5; quien no se presenta, −15
+      select s.u, coalesce(x.closed_at, x.expires_at), case when s.n is null then -15 when s.o is null or s.n > s.o then 15 when s.n = s.o then 10 else 5 end
+      from public.instr_versus x cross join lateral (values (x.from_id, x.from_n, x.to_n), (x.to_id, x.to_n, x.from_n)) as s(u, n, o)
+      where x.group_id = g and not x.declined and (x.closed_at is not null or x.expires_at < now())
+    ) q join mem on mem.user_id = q.u group by 1, 2
   ), wks as (
     select user_id, jsonb_object_agg(w, s) as weeks from (
       select user_id, w, jsonb_object_agg(key, v) as s from wk
@@ -270,6 +339,13 @@ begin
   select jsonb_build_object(
     'group', (select jsonb_build_object('id', x.id, 'name', x.name, 'code', x.code) from public.instr_groups x where x.id = g),
     'mayDoubt', public.instr_may_doubt(g),
+    'mayVersus', public.instr_may_versus(g),
+    -- las marcas solo se enseñan con el reto cerrado
+    'versus', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'from', x.from_id, 'to', x.to_id, 'metric', x.metric,
+        'until', extract(epoch from x.expires_at)::bigint, 'state', case when x.declined then 'no' when x.closed_at is not null or x.expires_at < now() then 'end' else 'open' end,
+        'fromDone', x.from_n is not null, 'toDone', x.to_n is not null,
+        'fromN', case when x.closed_at is not null or x.expires_at < now() then x.from_n end, 'toN', case when x.closed_at is not null or x.expires_at < now() then x.to_n end) order by x.created_at desc), '[]'::jsonb)
+      from public.instr_versus x where x.group_id = g and x.created_at > now() - interval '9 days'),
     'duels', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'from', x.from_id, 'to', x.to_id, 'metric', x.metric, 'target', x.target,
         'have', case when x.metric in ('walk', 'run', 'bike') and x.done_at is null then public.instr_duel_km(x) end,
         'until', extract(epoch from x.expires_at)::bigint, 'state', case when x.done_at is not null then 'ok' when x.expires_at < now() then 'ko' else 'open' end) order by x.created_at desc), '[]'::jsonb)
@@ -286,9 +362,11 @@ end; $$;
 revoke execute on function public.instr_ok(), public.instr_in(uuid), public.instr_my_groups(), public.instr_create_group(text),
   public.instr_join(text), public.instr_leave(uuid), public.instr_rename(uuid, text), public.instr_new_code(uuid),
   public.instr_sync(jsonb, boolean), public.instr_set_avatar(text), public.instr_board(uuid, date),
-  public.instr_duel_km(public.instr_duels), public.instr_doubtable(uuid), public.instr_may_doubt(uuid), public.instr_doubt(uuid, uuid, text), public.instr_prove(uuid, int) from public, anon;
-revoke execute on function public.instr_duel_km(public.instr_duels), public.instr_doubtable(uuid), public.instr_may_doubt(uuid) from authenticated;   -- solo las usan las de arriba
+  public.instr_duel_km(public.instr_duels), public.instr_doubtable(uuid), public.instr_may_doubt(uuid), public.instr_doubt(uuid, uuid, text), public.instr_prove(uuid, int),
+  public.instr_may_versus(uuid), public.instr_versus_new(uuid, uuid, text), public.instr_versus_send(uuid, int), public.instr_versus_decline(uuid) from public, anon;
+revoke execute on function public.instr_duel_km(public.instr_duels), public.instr_doubtable(uuid), public.instr_may_doubt(uuid), public.instr_may_versus(uuid) from authenticated;   -- solo las usan las de arriba
 grant execute on function public.instr_my_groups(), public.instr_create_group(text), public.instr_join(text), public.instr_leave(uuid),
   public.instr_rename(uuid, text), public.instr_new_code(uuid), public.instr_sync(jsonb, boolean), public.instr_set_avatar(text), public.instr_board(uuid, date),
-  public.instr_doubt(uuid, uuid, text), public.instr_prove(uuid, int) to authenticated;
+  public.instr_doubt(uuid, uuid, text), public.instr_prove(uuid, int),
+  public.instr_versus_new(uuid, uuid, text), public.instr_versus_send(uuid, int), public.instr_versus_decline(uuid) to authenticated;
 notify pgrst, 'reload schema';
