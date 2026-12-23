@@ -1,4 +1,4 @@
--- Instrucción · grupos y clasificación (v0.10.0)
+-- Instrucción · grupos, clasificación, retos y galón de honor (v0.14.0)
 -- Va en el mismo proyecto de Supabase que Avanzada y Rancho, con tablas propias (instr_*). No toca nada de las otras apps.
 -- Los grupos se conectan igual que los hogares de Rancho: código de 6 letras o enlace.
 -- Pegar entero en Supabase → SQL Editor → New query → Run. Se puede ejecutar más de una vez.
@@ -31,6 +31,21 @@ create table if not exists public.instr_avatars (
   user_id uuid primary key references auth.users(id) on delete cascade,
   avatar text not null check (avatar ~ '^[0-9]{8}$')
 );
+-- Retos: alguien de la unidad duda de otro, que tiene 48 h para demostrarlo con el móvil contando.
+create table if not exists public.instr_duels (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.instr_groups(id) on delete cascade,
+  from_id uuid not null references auth.users(id) on delete cascade,
+  to_id uuid not null references auth.users(id) on delete cascade,
+  metric text not null,
+  target int not null check (target > 0),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default now() + interval '48 hours',
+  done_at timestamptz
+);
+create index if not exists instr_duels_group on public.instr_duels (group_id, created_at);
+alter table public.instr_duels enable row level security;
+revoke all on public.instr_duels from anon, authenticated;
 alter table public.instr_avatars enable row level security;
 alter table public.instr_groups enable row level security;
 alter table public.instr_members enable row level security;
@@ -123,6 +138,10 @@ begin
     from (values ('squat', 5000), ('push', 5000), ('lunge', 5000), ('pull', 2000), ('burpee', 3000), ('abs', 5000),
                  ('plank', 7200), ('walk', 100), ('run', 100), ('bike', 400)) as m(key, top)
     where jsonb_typeof(v -> m.key) = 'number' and (v ->> m.key)::numeric > 0;
+    -- v_* = las que ha contado el móvil: nunca más que las hechas
+    select s || coalesce(jsonb_object_agg('v_' || m.key, least((v ->> ('v_' || m.key))::numeric, (s ->> m.key)::numeric)), '{}'::jsonb) into s
+    from unnest(array['squat', 'push', 'lunge', 'pull', 'burpee', 'abs']) as m(key)
+    where s ? m.key and jsonb_typeof(v -> ('v_' || m.key)) = 'number' and (v ->> ('v_' || m.key))::numeric > 0;
     if p_over then
       insert into public.instr_days (user_id, day, stats) values (auth.uid(), d, s)
       on conflict (user_id, day) do update set stats = excluded.stats, updated_at = now();
@@ -138,6 +157,49 @@ begin
   if not public.instr_ok() then raise exception 'Sin acceso a Instrucción'; end if;
   if p_avatar is null or p_avatar !~ '^[0-9]{8}$' then raise exception 'Avatar no válido'; end if;
   insert into public.instr_avatars (user_id, avatar) values (auth.uid(), p_avatar) on conflict (user_id) do update set avatar = excluded.avatar;
+end; $$;
+
+-- ---------------------------------------------------------------- retos: «¡Lo dudo, soldado!»
+-- Qué se le puede discutir a alguien: lo apuntado sin verificar en los últimos 7 días. Se le piden 3 de cada 10 de su mejor día, con tope.
+create or replace function public.instr_doubtable(u uuid) returns jsonb
+language sql security definer stable set search_path = public as $$
+  select coalesce(jsonb_object_agg(key, target), '{}'::jsonb) from (
+    select m.key, least(m.top, greatest(m.low, ceil(max(coalesce((d.stats ->> m.key)::numeric, 0) - coalesce((d.stats ->> ('v_' || m.key))::numeric, 0)) * .3)))::int as target
+    from (values ('squat', 5, 25), ('push', 5, 15), ('lunge', 6, 20), ('pull', 2, 5), ('burpee', 3, 10), ('abs', 5, 20)) as m(key, low, top)
+      join public.instr_days d on d.user_id = u and d.day > current_date - 7
+    group by m.key, m.low, m.top
+    having max(coalesce((d.stats ->> m.key)::numeric, 0) - coalesce((d.stats ->> ('v_' || m.key))::numeric, 0)) >= m.low) q;
+$$;
+-- Un reto por persona, unidad y semana
+create or replace function public.instr_may_doubt(g uuid) returns boolean
+language sql security definer stable set search_path = public as $$
+  select not exists (select 1 from public.instr_duels where group_id = g and from_id = auth.uid()
+    and created_at at time zone 'Europe/Madrid' >= date_trunc('week', now() at time zone 'Europe/Madrid'));
+$$;
+create or replace function public.instr_doubt(g uuid, p_to uuid, p_metric text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare n int; i uuid;
+begin
+  if not public.instr_in(g) then raise exception 'No perteneces a esa unidad'; end if;
+  perform 1 from public.instr_groups where id = g for update;   -- de uno en uno
+  if p_to = auth.uid() or not exists (select 1 from public.instr_members where group_id = g and user_id = p_to) then raise exception 'Elige a alguien de tu unidad'; end if;
+  if not public.instr_may_doubt(g) then raise exception 'Ya has gastado tu reto de esta semana'; end if;
+  if exists (select 1 from public.instr_duels where group_id = g and to_id = p_to and done_at is null and expires_at > now()) then raise exception 'Ya tiene un reto pendiente'; end if;
+  n := (public.instr_doubtable(p_to) ->> p_metric)::int;
+  if n is null then raise exception 'Ahí no hay nada que dudar'; end if;
+  insert into public.instr_duels (group_id, from_id, to_id, metric, target) values (g, auth.uid(), p_to, p_metric, n) returning id into i;
+  return i;
+end; $$;
+create or replace function public.instr_prove(p_id uuid, n int) returns void
+language plpgsql security definer set search_path = public as $$
+declare d public.instr_duels;
+begin
+  select * into d from public.instr_duels where id = p_id and to_id = auth.uid() for update;
+  if d.id is null or not public.instr_in(d.group_id) then raise exception 'Ese reto no es tuyo'; end if;
+  if d.done_at is not null then return; end if;
+  if d.expires_at < now() then raise exception 'El reto ya ha caducado'; end if;
+  if n is null or n < d.target then raise exception 'No llegas a lo que pide el reto'; end if;
+  update public.instr_duels set done_at = now() where id = p_id;
 end; $$;
 
 -- ---------------------------------------------------------------- clasificación del grupo
@@ -169,6 +231,9 @@ begin
     select user_id, date_trunc('week', day)::date as w, key, sum(v) as v from vals group by 1, 2, 3
     union all
     select d.user_id, date_trunc('week', d.day)::date, 'days', count(*) from public.instr_days d join mem on mem.user_id = d.user_id where d.day <= t group by 1, 2
+    union all   -- reto superado, +15; caducado sin responder, −15
+    select x.to_id, date_trunc('week', coalesce(x.done_at, x.expires_at) at time zone 'Europe/Madrid')::date, 'duel', sum(case when x.done_at is null then -15 else 15 end)
+    from public.instr_duels x join mem on mem.user_id = x.to_id where x.group_id = g and (x.done_at is not null or x.expires_at < now()) group by 1, 2
   ), wks as (
     select user_id, jsonb_object_agg(w, s) as weeks from (
       select user_id, w, jsonb_object_agg(key, v) as s from wk
@@ -184,9 +249,14 @@ begin
   )
   select jsonb_build_object(
     'group', (select jsonb_build_object('id', x.id, 'name', x.name, 'code', x.code) from public.instr_groups x where x.id = g),
+    'mayDoubt', public.instr_may_doubt(g),
+    'duels', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'from', x.from_id, 'to', x.to_id, 'metric', x.metric, 'target', x.target,
+        'until', extract(epoch from x.expires_at)::bigint, 'state', case when x.done_at is not null then 'ok' when x.expires_at < now() then 'ko' else 'open' end) order by x.created_at desc), '[]'::jsonb)
+      from public.instr_duels x where x.group_id = g and x.created_at > now() - interval '9 days'),
     'members', coalesce(jsonb_agg(jsonb_build_object('id', mem.user_id, 'name', mem.name, 'avatar', mem.avatar, 'me', mem.user_id = auth.uid(),
       'streak', coalesce(streak.cur, 0), 'best', coalesce(streak.best, 0),
-      'week', coalesce(tot.w, '{}'), 'month', coalesce(tot.m, '{}'), 'all', coalesce(tot.a, '{}'), 'weeks', coalesce(wks.weeks, '{}')) order by mem.joined_at), '[]'))
+      'week', coalesce(tot.w, '{}'), 'month', coalesce(tot.m, '{}'), 'all', coalesce(tot.a, '{}'), 'weeks', coalesce(wks.weeks, '{}'),
+      'doubt', public.instr_doubtable(mem.user_id)) order by mem.joined_at), '[]'))
   into r from mem left join tot on tot.user_id = mem.user_id left join streak on streak.user_id = mem.user_id left join wks on wks.user_id = mem.user_id;
   return r;
 end; $$;
@@ -194,7 +264,10 @@ end; $$;
 -- ---------------------------------------------------------------- permisos
 revoke execute on function public.instr_ok(), public.instr_in(uuid), public.instr_my_groups(), public.instr_create_group(text),
   public.instr_join(text), public.instr_leave(uuid), public.instr_rename(uuid, text), public.instr_new_code(uuid),
-  public.instr_sync(jsonb, boolean), public.instr_set_avatar(text), public.instr_board(uuid, date) from public, anon;
+  public.instr_sync(jsonb, boolean), public.instr_set_avatar(text), public.instr_board(uuid, date),
+  public.instr_doubtable(uuid), public.instr_may_doubt(uuid), public.instr_doubt(uuid, uuid, text), public.instr_prove(uuid, int) from public, anon;
+revoke execute on function public.instr_doubtable(uuid), public.instr_may_doubt(uuid) from authenticated;   -- solo las usan las de arriba
 grant execute on function public.instr_my_groups(), public.instr_create_group(text), public.instr_join(text), public.instr_leave(uuid),
-  public.instr_rename(uuid, text), public.instr_new_code(uuid), public.instr_sync(jsonb, boolean), public.instr_set_avatar(text), public.instr_board(uuid, date) to authenticated;
+  public.instr_rename(uuid, text), public.instr_new_code(uuid), public.instr_sync(jsonb, boolean), public.instr_set_avatar(text), public.instr_board(uuid, date),
+  public.instr_doubt(uuid, uuid, text), public.instr_prove(uuid, int) to authenticated;
 notify pgrst, 'reload schema';

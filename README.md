@@ -5,6 +5,7 @@ Entrenador personal de la familia Trinchera. Web instalable (Android e iPhone): 
 - HTML, CSS y JavaScript sin frameworks, publicada con GitHub Pages.
 - Misma cuenta que Avanzada y Rancho (Supabase). Los datos de cada usuario van en su perfil.
 - Unidades (grupos, en el código) y clasificación: `grupo.js` y `supabase.sql` (ejecutar una vez en Supabase). La pestaña «Unidad» aparece sola cuando la base de datos está lista.
+- Sin trampas: `contador.js` (tiempos creíbles, repeticiones contadas por toque o sensor, GPS) y `retos.js` (retos y galón de honor). Necesitan el `supabase.sql` de la 0.14.0; sin él, la app funciona pero no enseña retos ni galones.
 - Demo sin servidor: abrir con `?demo`.
 
 ## Créditos de sonido

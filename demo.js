@@ -6,6 +6,7 @@ window.InstruccionDemo = function () {
     { id: 'm1', avatar: '15210110', name: 'Marta (demo)', me: false, streak: 6, best: 11, week: { squat: 180, push: 45, walk: 12.4, plank: 240 }, month: { squat: 640, push: 160, walk: 48.2, plank: 900, bike: 22 }, all: { squat: 1900, push: 480, walk: 131, plank: 2600, bike: 64 } },
     { id: 'm2', avatar: '21003102', name: 'Luis (demo)', me: false, streak: 2, best: 5, week: { squat: 60, push: 110, bike: 34.5, pull: 12 }, month: { squat: 300, push: 420, bike: 121, pull: 40, run: 9 }, all: { squat: 800, push: 1310, bike: 402, pull: 96, run: 30 } },
   ];
+  const DUELS = [{ id: 'd1', from: 'm1', to: 'demo', metric: 'squat', target: 12, until: Date.now() / 1000 + 41 * 3600, state: 'open' }];
   const code = () => Math.random().toString(16).slice(2, 8).toUpperCase();
   const find = id => get('groups', []).find(g => g.id === id);
   const edit = (id, f) => { const L = get('groups', []); f(L.find(g => g.id === id)); set('groups', L); };
@@ -20,13 +21,16 @@ window.InstruccionDemo = function () {
     instr_new_code: a => { const c = code(); edit(a.g, g => { g.code = c; }); return c; },
     instr_set_avatar: () => null,
     instr_sync: a => { const d = get('days', {}); Object.entries(a.p_days).forEach(([k, v]) => { if (!v) { if (a.p_over) delete d[k]; } else if (a.p_over || !d[k]) d[k] = v; }); set('days', d); },
+    instr_doubt: a => { set('duels', [{ id: 'd' + Date.now(), from: 'demo', to: a.p_to, metric: a.p_metric, target: 10, until: Date.now() / 1000 + 172800, state: 'open' }, ...get('duels', DUELS)]); return 'd'; },
+    instr_prove: a => { const L = get('duels', DUELS); L.find(x => x.id === a.p_id).state = 'ok'; set('duels', L); },
     instr_board: a => {
       const d = get('days', {}); const sum = from => { const o = {}; Object.entries(d).forEach(([k, v]) => { if (k >= from) Object.entries(v).forEach(([m, n]) => { o[m] = Math.round(((o[m] || 0) + n) * 100) / 100; }); }); return o; };
       let n = 0, x = d[a.p_today] ? a.p_today : addDays(a.p_today, -1); while (d[x]) { n++; x = addDays(x, -1); }
       const mon = mondayOf(a.p_today), wk = {}; Object.entries(d).forEach(([k, v]) => { const w = wk[mondayOf(k)] = wk[mondayOf(k)] || { days: 0 }; w.days++; Object.entries(v).forEach(([m, n]) => { w[m] = (w[m] || 0) + n; }); });
-      const mateWk = [m => ({ [mon]: { ...m.week, days: 2 }, [addDays(mon, -7)]: { days: 5, squat: 220, push: 60, walk: 18 }, [addDays(mon, -14)]: { days: 3, squat: 90, walk: 9 }, [addDays(mon, -21)]: { days: 4, squat: 150, walk: 11 } }), m => ({ [mon]: { ...m.week, days: 1 }, [addDays(mon, -7)]: { days: 3, push: 150, bike: 41 }, [addDays(mon, -14)]: { days: 5, push: 180, bike: 60, run: 6 }, [addDays(mon, -21)]: { days: 2, bike: 25 } })];
+      const mateWk = [m => ({ [mon]: { ...m.week, days: 2, v_squat: 175, v_push: 40 }, [addDays(mon, -7)]: { days: 5, squat: 220, push: 60, walk: 18 }, [addDays(mon, -14)]: { days: 3, squat: 90, walk: 9 }, [addDays(mon, -21)]: { days: 4, squat: 150, walk: 11 } }), m => ({ [mon]: { ...m.week, days: 1, v_push: 20 }, [addDays(mon, -7)]: { days: 3, push: 150, bike: 41 }, [addDays(mon, -14)]: { days: 5, push: 180, bike: 60, run: 6 }, [addDays(mon, -21)]: { days: 2, bike: 25 } })];
       const pal = L => get('groups', []).findIndex(x => x.id === a.g) % 2 ? L.slice(1) : L;
-      return { group: find(a.g), members: [{ id: 'demo', name: 'Raúl', me: true, streak: n, best: n, week: sum(mondayOf(a.p_today)), month: sum(a.p_today.slice(0, 8) + '01'), all: sum(''), weeks: wk }, ...pal(MATES.map((m, i) => ({ ...m, weeks: mateWk[i](m) })))] };
+      const duels = get('duels', DUELS); if (duels.some(x => x.to === 'demo' && x.state === 'ok')) (wk[mon] = wk[mon] || { days: 0 }).duel = 15;
+      return { group: find(a.g), duels, mayDoubt: !duels.some(x => x.from === 'demo'), members: [{ id: 'demo', name: 'Raúl', me: true, streak: n, best: n, week: sum(mondayOf(a.p_today)), month: sum(a.p_today.slice(0, 8) + '01'), all: sum(''), weeks: wk }, ...pal(MATES.map((m, i) => ({ ...m, doubt: [{ push: 5 }, { push: 15, pull: 4 }][MATES.indexOf(m)], weeks: mateWk[i](m) })))] };
     },
   };
   return {
