@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.16.0';
+const APP_VERSION = '0.17.0';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -225,6 +225,17 @@ const INTENSITY = { 0: 'Normal', 1: 'Fuerte', 2: 'Máxima' };
 const INT_TEXT = ['', 'Más repeticiones o más tiempo de trabajo y menos descanso.', 'Como «Fuerte» y, además, ejercicios un escalón más difíciles.'];
 /** Con alguna respuesta de salud marcada, el plan sigue siendo suave. */
 const intensity = () => D.profile?.soft ? 0 : clamp(D.intensity || 0, 0, 2);
+// Cambio de lado: aviso y unos segundos para colocarte. En «a la mitad» el tiempo se parte en dos; entre (derecha) e (izquierda) se mete una pausa.
+const SIDE_SECS = 6;
+const twoSides = st => !!st.t && !st.rest && /a la mitad|por pierna/i.test(st.d || '');
+const stepsSecs = steps => steps.reduce((a, s) => a + (s.rest || (s.t ? s.t + (twoSides(s) ? SIDE_SECS : 0) : s.r ? s.r * 3 + 5 : 0)), 0);
+function sidePauses(steps) {
+  for (let i = steps.length - 1; i > 0; i--) {
+    const a = steps[i - 1], b = steps[i];
+    if (a.t && b.t && / \(derecha\)$/.test(a.n) && b.n === a.n.replace('(derecha)', '(izquierda)')) steps.splice(i, 0, { rest: SIDE_SECS, side: 1 });
+  }
+  return steps;
+}
 const TIMES = [5, 10, 15, 20, 30, 45, 60];
 const minutesOf = day => day?.min || D.profile.minutes || 30;
 function presc(min = 30) {
@@ -239,7 +250,8 @@ function buildFlow(kind) {
   if (kind === 'yoga' || kind === 'stretch') {
     const L = kind === 'yoga' ? YOGA : STRETCH;
     L.forEach(x => steps.push({ phase: kind === 'yoga' ? 'Yoga' : 'Estiramientos', n: x.n, d: x.d, t: x.t }));
-    return { variant: kind, kind, title: KINDS[kind].t, sub: kind === 'yoga' ? 'Movilidad, equilibrio y respiración' : 'Todo el cuerpo, de arriba abajo', exs: L, steps, mode: 'flow', secs: steps.reduce((a, s) => a + s.t, 0) };
+    sidePauses(steps);
+    return { variant: kind, kind, title: KINDS[kind].t, sub: kind === 'yoga' ? 'Movilidad, equilibrio y respiración' : 'Todo el cuerpo, de arriba abajo', exs: L, steps, mode: 'flow', secs: stepsSecs(steps) };
   }
   const r = RUN[clamp(D.levels.run ?? 0, 0, RUN.length - 1)];
   steps.push({ phase: 'Calentamiento', n: 'Andar a paso vivo', d: 'Ve soltando piernas y brazos.', t: 300 });
@@ -249,7 +261,7 @@ function buildFlow(kind) {
   }
   steps.push({ phase: 'Vuelta a la calma', n: 'Andar suave', d: 'Baja pulsaciones poco a poco.', t: 240 });
   STRETCH.slice(4, 7).forEach(x => steps.push({ phase: 'Estiramientos', n: x.n, d: x.d, t: x.t }));
-  return { variant: 'run', kind: 'run', title: r.title, sub: r.sub, exs: [], steps, mode: 'flow', secs: steps.reduce((a, s) => a + s.t, 0) };
+  return { variant: 'run', kind: 'run', title: r.title, sub: r.sub, exs: [], steps, mode: 'flow', secs: stepsSecs(steps) };
 }
 function buildSession(variant, day) {
   if (['yoga', 'stretch', 'run'].includes(variant)) return buildFlow(variant);
@@ -281,7 +293,7 @@ function buildSession(variant, day) {
   }
   if (!short) COOLDOWN.forEach(x => add('Vuelta a la calma', x));
   steps.forEach((s, i) => { if (s.phase && s.phase.includes('serie')) s.phase = s.phase.replace(/^.* · /, ''); });
-  const secs = steps.reduce((a, s) => a + (s.rest || s.t || (s.r ? s.r * 3 + 5 : 0)), 0);
+  const secs = stepsSecs(steps);
   return { variant, title: v.title, sub: v.sub, exs, steps, rounds, sets, mode: P.mode, P, secs };
 }
 const TRAIN_DAYS = { 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5] };
@@ -708,8 +720,10 @@ function enterStep() {
   clearInterval(P.timer);
   const st = P.s.steps[P.i];
   if (!st) return finishSession();
+  P.swap = 0; P.swapped = false;
   P.left = st.rest || st.t || 0; P.at = Date.now(); P.need = st.r && !P.doneSteps.has(P.i) ? minSecs(st) : 0;
-  if (st.rest) { const nx = P.s.steps[P.i + 1]; say(`Descanso. Después, ${nx ? nx.n : 'terminamos'}.`); }
+  if (st.side) { sideBeep(); say(`Cambia de lado. ${P.s.steps[P.i + 1].n}.`); }
+  else if (st.rest) { const nx = P.s.steps[P.i + 1]; say(`Descanso. Después, ${nx ? nx.n : 'terminamos'}.`); }
   else say(st.r ? `${st.n}. ${st.r} repeticiones.` : `${st.n}. ${st.t} segundos.`, P.i === 0);
   if (P.left) P.timer = setInterval(tick, 1000);
   drawPlayer();
@@ -730,9 +744,20 @@ function countStep() {
     done: n => { if (!P) return; P.paused = was; if (!n) { toast('No he contado ninguna. Prueba otra vez o usa «Hecho».', 3500); return drawPlayer(); } stepDone(n); },
     cancel: () => { if (P) { P.paused = was; drawPlayer(); if (P.need) lockDone(); } } });
 }
+/** Dos toques, distintos del pitido de cuenta atrás: toca cambiar de lado. */
+function sideBeep() { beep(520, 180); setTimeout(() => beep(780, 320), 220); try { navigator.vibrate?.([200, 100, 200]); } catch {} }
 function tick() {
   if (P.paused) return;
+  const cur = P.s.steps[P.i], half = twoSides(cur) && !P.swapped ? Math.floor(cur.t / 2) : 0;
+  if (P.swap) {
+    P.swap--;
+    if (P.swap <= 3 && P.swap > 0) beep(P.swap === 1 ? 990 : 770);
+    if (!P.swap) { beep(1200, 300); return drawPlayer(); }
+    const e = $('pTime'); if (e) e.textContent = clock(P.swap);
+    return;
+  }
   P.left--;
+  if (half && P.left <= half) { P.swapped = true; P.swap = SIDE_SECS; sideBeep(); say('Cambia de lado.'); return drawPlayer(); }
   if (P.left <= 3 && P.left > 0) beep(P.left === 1 ? 990 : 770);
   if (P.left <= 0) { beep(1200, 300); return stepDone(); }
   const b = document.querySelector('#pTime'); if (b) b.textContent = clock(P.left);
@@ -742,15 +767,16 @@ function tick() {
 function drawPlayer() {
   const st = P.s.steps[P.i]; const tot = P.s.steps.length;
   const nx = P.s.steps.slice(P.i + 1).find(x => !x.rest);
-  const ring = secs => `<div class="ring"><svg viewBox="0 0 210 210"><circle cx="105" cy="105" r="96" fill="none" stroke="#E6E1D5" stroke-width="12"/><circle id="pArc" cx="105" cy="105" r="96" fill="none" stroke="${st.rest ? '#071230' : '#C8975A'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="603" style="stroke-dashoffset:${603 * (1 - P.left / secs)}"/></svg><b id="pTime">${clock(P.left)}</b></div>`;
+  const ring = (secs, left = P.left) => `<div class="ring"><svg viewBox="0 0 210 210"><circle cx="105" cy="105" r="96" fill="none" stroke="#E6E1D5" stroke-width="12"/><circle id="pArc" cx="105" cy="105" r="96" fill="none" stroke="${st.rest || P.swap ? '#071230' : '#C8975A'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="603" style="stroke-dashoffset:${603 * (1 - left / secs)}"/></svg><b id="pTime">${clock(left)}</b></div>`;
   $('player').innerHTML = `
     <div class="p-top"><button class="btn ghost" id="pX">Salir</button><span class="pill">${P.i + 1} / ${tot}</span><button class="btn ghost" id="pV" aria-label="Voz">${D.profile.voice ? '🔊' : '🔇'}</button></div>
     <div class="p-prog"><i style="width:${P.i / tot * 100}%"></i></div>
-    <div class="p-mid ${st.rest ? 'p-rest' : ''}">
-      ${st.rest ? `<div class="p-phase">${st.long ? 'Descanso entre rondas' : 'Descanso'}</div><div class="p-name">Respira</div>${ring(st.rest)}${nx ? `<i class="exa big small" data-n="${esc(nx.n)}"></i>` : ''}`
-        : `<div class="p-phase">${esc(st.phase)}</div><div class="p-name">${esc(st.n)}</div><i class="exa big" data-n="${esc(st.n)}"></i><p class="p-desc">${esc(st.d)}</p>${st.r ? `<div class="reps">${st.r}<small>repeticiones</small></div>` : ring(st.t)}`}
-      ${!st.rest && countable(st.n) ? '<button class="btn ghost" id="pCount">Contar con el móvil</button>' : ''}${P.s.kind === 'run' ? `<div class="pill" id="pGps">${Gps.text()}</div>` : ''}
-      <div class="p-next">${nx ? 'Después: ' + esc(nx.n) : 'Último ejercicio'}</div>
+    <div class="p-mid ${st.rest || P.swap ? 'p-rest' : ''}">
+      ${st.side || P.swap ? `<div class="p-phase">${esc(st.side ? nx.n : st.n)}</div><div class="p-name">¡Cambia de lado!</div>${st.side ? ring(SIDE_SECS) : ring(SIDE_SECS, P.swap)}<i class="exa big small" data-n="${esc(st.side ? nx.n : st.n)}"></i>`
+        : st.rest ? `<div class="p-phase">${st.long ? 'Descanso entre rondas' : 'Descanso'}</div><div class="p-name">Respira</div>${ring(st.rest)}${nx ? `<i class="exa big small" data-n="${esc(nx.n)}"></i>` : ''}`
+        : `<div class="p-phase">${esc(st.phase)}${twoSides(st) ? ` · ${P.swapped ? 'segundo' : 'primer'} lado` : ''}</div><div class="p-name">${esc(st.n)}</div><i class="exa big" data-n="${esc(st.n)}"></i><p class="p-desc">${esc(st.d)}</p>${st.r ? `<div class="reps">${st.r}<small>repeticiones</small></div>` : ring(st.t)}`}
+      ${!st.rest && !P.swap && countable(st.n) ? '<button class="btn ghost" id="pCount">Contar con el móvil</button>' : ''}${P.s.kind === 'run' ? `<div class="pill" id="pGps">${Gps.text()}</div>` : ''}
+      <div class="p-next">${P.swap || (twoSides(st) && !P.swapped) ? 'Después: el otro lado' : nx ? 'Después: ' + esc(nx.n) : 'Último ejercicio'}</div>
     </div>
     <div class="p-bot"><button class="btn ghost" id="pB" aria-label="Anterior">◀</button>${st.r && !st.rest ? '<button class="btn primary" id="pDone">Hecho</button>' : `<button class="btn primary" id="pPause">${P.paused ? 'Seguir' : 'Pausa'}</button>`}<button class="btn ghost" id="pN" aria-label="Saltar">▶</button></div>`;
   mountAnims($('player'));
