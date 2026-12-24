@@ -267,3 +267,4 @@ input[type=checkbox]{accent-color:var(--navy)}
 /* tiempo del día e intensidad (0.16.0) */
 .chips.mini:has(>button){grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr);gap:5px}.chips.mini>.chip{padding:0 2px;font-size:14px}
 .exlist li[data-ex]{cursor:pointer}
+#lock{z-index:75}#lock .pill{color:var(--ink)}#lock .pill.ko{color:var(--warn)}.lk-t{font-size:min(26vw,130px)}

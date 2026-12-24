@@ -23,7 +23,7 @@ function badged(m) {
   return `<span class="avw">${face(m)}<svg class="gal" viewBox="0 0 20 20" role="img" aria-label="Galón de ${h.c}"><circle cx="10" cy="10" r="10" fill="#fff"/><circle cx="10" cy="10" r="8.6" fill="${GAL[h.c]}"/><path d="M5.4 9.6 10 6l4.6 3.6M5.4 13.4 10 9.8l4.6 3.6" fill="none" stroke="#fff" stroke-width="1.9"/></svg></span>`;
 }
 const honorText = m => { const h = honorOf(m); return h ? `<small class="hon">${h.pct} % verificado</small>` : ''; };
-const HONOR_HELP = '<h3 style="margin-top:16px">Galón de honor</h3><p class="soft small">Es la parte de tus repeticiones y kilómetros de las últimas cuatro semanas que ha contado el móvil o el GPS. Bronce desde el 30 %, plata desde el 60 % y oro desde el 90 %. No cambia los puntos: solo dice cuánto se puede fiar de ti la unidad.</p>';
+const HONOR_HELP = '<h3 style="margin-top:16px">Galón de honor</h3><p class="soft small">Es la parte de tus repeticiones y kilómetros de las últimas cuatro semanas que ha contado el móvil o el GPS. Bronce desde el 30 %, plata desde el 60 % y oro desde el 90 %. Los kilómetros en cinta ni suman ni restan. No cambia los puntos: solo dice cuánto se puede fiar de ti la unidad.</p>';
 
 // ------------------------------------------------------------------ retos
 const memberOf = (bd, id) => bd.members.find(m => m.id === id);
@@ -153,7 +153,7 @@ function duelHelp() {
     <h3>¡Lo dudo, soldado!</h3><p class="soft small">Alguien de tu unidad tiene que demostrar lo que dice.</p>
     <ol class="duh">${li('Eliges a quién y qué', 'Repeticiones que no te crees, o kilómetros de marcha, carrera o bici.')}
       ${li('Tiene 48 horas', 'El reto le sale al abrir Instrucción. También puedes avisarle tú.')}
-      ${li('Lo demuestra', 'Las repeticiones, en una sola serie y contadas por el móvil. Los kilómetros, con GPS y sumando las salidas que quiera.')}
+      ${li('Lo demuestra', 'Las repeticiones, en una sola serie y contadas por el móvil. Los kilómetros, con GPS y sumando las salidas que quiera; los de cinta no valen.')}
       ${li(`+${DUEL_POINTS} o −${DUEL_POINTS} puntos`, 'Los gana si lo consigue y los pierde si se acaba el plazo. Quien reta ni gana ni pierde.')}</ol>
     <h3>Cuánto se pide en «Lo dudo»</h3><p class="soft small">Lo calcula la app, no quien reta.</p>
     <p class="soft small"><b>Repeticiones:</b> unas 3 de cada 10 de las que no estaban verificadas en su mejor día de los últimos 7. Si te las cuenta el móvil, nadie puede dudar de ellas.</p>
@@ -187,7 +187,7 @@ async function tellDuel(text) {
   window.open('https://wa.me/?text=' + encodeURIComponent(text + '\n' + url), '_blank'); closeSheet();
 }
 function proveDuel(d) {
-  if (d.metric === 'run') { const t = todayPlan(); return startSession('run', t?.kind === 'run' ? t : null); }
+  if (d.metric === 'run') { const t = todayPlan(); return startSession('run', t?.kind === 'run' ? t : null, 0, 'gps'); }
   if (isKm(d)) return goAvanzada(d.metric, null);
   startCounter({ k: d.metric, target: d.target, auto: true, title: 'Demuéstralo', done: async n => {
     if (n) { addVerified(todayIso(), { [d.metric]: n }); save(); }

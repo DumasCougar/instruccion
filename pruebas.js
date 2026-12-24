@@ -1,7 +1,7 @@
 // Instrucción · la prueba de la semana: quién va ganando en la unidad, dibujado cada semana con un deporte distinto
 'use strict';
 // Puntos por cada unidad de medida; «days» = cada día con algo hecho
-const POINTS = { days: 10, squat: .1, lunge: .1, abs: .1, push: .2, burpee: .3, pull: .5, plank: 2 / 60, walk: 3, run: 5, bike: 1, duel: 1 };
+const POINTS = { days: 10, squat: .1, lunge: .1, abs: .1, push: .2, burpee: .3, pull: .5, plank: 2 / 60, walk: 3, run: 5, tread: 2.5, bike: 1, duel: 1 };
 const weekPoints = s => s ? Math.max(0, Math.round(Object.entries(POINTS).reduce((a, [k, p]) => a + (s[k] || 0) * p, 0))) : 0;
 const SCENES = [
   { id: 'monte', t: 'La escalada', goal: 'a la cumbre' },
@@ -194,5 +194,5 @@ function wireWeek() {
 function pointsSheet() {
   const row = (a, b) => `<li><span>${a}</span><span>${b}</span></li>`;
   openSheet(`<h2>Cómo se puntúa</h2><p class="soft">Todo lo que haces de lunes a domingo suma. El lunes se vuelve a la salida.</p>
-    <ul class="exlist">${row('Cada día con algo hecho', '10 puntos')}${row('10 sentadillas, zancadas o abdominales', '1 punto')}${row('10 flexiones', '2 puntos')}${row('10 burpees', '3 puntos')}${row('10 dominadas', '5 puntos')}${row('1 minuto de plancha', '2 puntos')}${row('1 km de marcha', '3 puntos')}${row('1 km corriendo', '5 puntos')}${row('1 km en bici', '1 punto')}${board.duels ? row('Superar un «Lo dudo»', '+15 puntos') + row('Ganar un «Al fallo»', '+15 puntos') + row('Perderlo dando la cara', '+5 puntos') + row('No responder a un reto', '−15 puntos') : ''}</ul>${board.duels ? HONOR_HELP : ''}`);
+    <ul class="exlist">${row('Cada día con algo hecho', '10 puntos')}${row('10 sentadillas, zancadas o abdominales', '1 punto')}${row('10 flexiones', '2 puntos')}${row('10 burpees', '3 puntos')}${row('10 dominadas', '5 puntos')}${row('1 minuto de plancha', '2 puntos')}${row('1 km de marcha', '3 puntos')}${row('1 km corriendo', '5 puntos')}${row('1 km en cinta', '2,5 puntos')}${row('1 km en bici', '1 punto')}${board.duels ? row('Superar un «Lo dudo»', '+15 puntos') + row('Ganar un «Al fallo»', '+15 puntos') + row('Perderlo dando la cara', '+5 puntos') + row('No responder a un reto', '−15 puntos') : ''}</ul>${board.duels ? HONOR_HELP : ''}`);
 }

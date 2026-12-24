@@ -1,4 +1,4 @@
--- Instrucción · grupos, clasificación, retos y galón de honor (v0.16.0)
+-- Instrucción · grupos, clasificación, retos y galón de honor (v0.18.0)
 -- Va en el mismo proyecto de Supabase que Avanzada y Rancho, con tablas propias (instr_*). No toca nada de las otras apps.
 -- Los grupos se conectan igual que los hogares de Rancho: código de 6 letras o enlace.
 -- Pegar entero en Supabase → SQL Editor → New query → Run. Se puede ejecutar más de una vez.
@@ -157,10 +157,11 @@ begin
       if p_over then delete from public.instr_days where user_id = auth.uid() and day = d; end if;
       continue;
     end if;
+    -- tread = carrera en cinta: va aparte de run para que no cuente en los retos, que son con GPS
     -- solo marcas conocidas, en números y con un tope diario razonable
     select coalesce(jsonb_object_agg(m.key, least((v ->> m.key)::numeric, m.top)), '{}'::jsonb) into s
     from (values ('squat', 5000), ('push', 5000), ('lunge', 5000), ('pull', 2000), ('burpee', 3000), ('abs', 5000),
-                 ('plank', 7200), ('walk', 100), ('run', 100), ('bike', 400)) as m(key, top)
+                 ('plank', 7200), ('walk', 100), ('run', 100), ('tread', 100), ('bike', 400)) as m(key, top)
     where jsonb_typeof(v -> m.key) = 'number' and (v ->> m.key)::numeric > 0;
     -- v_* = las que ha contado el móvil: nunca más que las hechas
     select s || coalesce(jsonb_object_agg('v_' || m.key, least((v ->> ('v_' || m.key))::numeric, (s ->> m.key)::numeric)), '{}'::jsonb) into s

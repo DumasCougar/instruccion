@@ -175,6 +175,85 @@ const Gps = {
   text() { return this.state === 'no' ? 'Sin GPS: esta carrera no va a contar' : this.state === 'wait' ? 'Buscando GPS…' : `GPS · ${es(Math.round(this.m / 10) / 100)} km`; },
   show() { const e = document.getElementById('pGps'); if (e) { e.textContent = this.text(); e.classList.toggle('ko', this.state === 'no'); } },
 };
+// ------------------------------------------------------------------ carrera en cinta: zancadas con el sensor de movimiento
+/** Cuenta pasos andando o corriendo con el móvil encima. En la bandeja de la cinta solo tiembla, y eso no llega al mínimo. */
+class StepDetector {
+  constructor() { this.n = 0; this.active = 0; this.t = null; this.last = -9; this.row = []; }
+  add(t, x, y, z) {
+    const m = Math.hypot(x, y, z); if (!(m > 0)) return;
+    if (this.t === null) { this.t = t; this.f = this.g = m; return; }
+    const gap = t - this.t; if (gap <= 0) return; const dt = Math.min(.2, gap); this.t = t;
+    this.f += (1 - Math.exp(-dt / .04)) * (m - this.f); this.g += (1 - Math.exp(-dt / 1)) * (m - this.g);
+    const w = this.f - this.g;
+    if (w < -.9) this.arm = true;
+    else if (this.arm && w > 1.6 && t - this.last >= .25) { this.arm = false; this.step(t); }
+  }
+  /** Solo valen los pasos con ritmo: seis seguidos a menos de 1,1 s uno de otro. */
+  step(t) {
+    const d = t - this.last; this.last = t;
+    if (d > 1.1) { this.row = [t]; return; }
+    if (this.row) { this.row.push(t); if (this.row.length < 6) return; this.n += this.row.length; this.active += t - this.row[0]; this.row = null; return; }
+    this.n++; this.active += d;
+  }
+}
+const Cinta = {
+  det: null, on: false, state: 'off', h: null,
+  start() {
+    this.stop(); this.det = new StepDetector(); this.on = true; this.state = 'wait'; let shown = 0;
+    this.h = e => { const a = e.accelerationIncludingGravity; if (!a || a.x === null) return; this.state = 'ok'; if (P?.paused) return;
+      const t = performance.now(); this.det.add(t / 1000, a.x, a.y, a.z); if (t - shown > 500) { shown = t; this.show(); } };
+    window.addEventListener('devicemotion', this.h);
+    this.wait = setTimeout(() => { if (this.state === 'wait') { this.state = 'no'; this.show(); } }, 4000);
+  },
+  stop() { clearTimeout(this.wait); if (this.h) window.removeEventListener('devicemotion', this.h); this.h = null; this.on = false; unlockScreen(); },
+  text() { return this.state === 'no' ? 'Sin sensor de movimiento: esta carrera no va a contar' : `Cinta · ${(this.det?.n || 0).toLocaleString('es-ES')} pasos`; },
+  show() { ['pGps', 'lkS'].forEach(i => { const e = document.getElementById(i); if (e) { e.textContent = this.text(); e.classList.toggle('ko', this.state === 'no'); } }); },
+  /** Lo más que se puede haber corrido con esos pasos (1,5 m cada uno) y ese tiempo en movimiento (20 km/h). */
+  maxKm() { const d = this.det; return d ? Math.floor(Math.min(d.n * 1.5 / 1000, d.active / 3600 * 20) * 100) / 100 : 0; },
+};
+/** El iPhone pide permiso para el sensor, y solo deja pedirlo al pulsar un botón. */
+async function motionAllowed() {
+  if (!('DeviceMotionEvent' in window)) { toast('Este aparato no tiene sensor de movimiento. Hazlo desde el móvil.', 4500); return false; }
+  if (!DeviceMotionEvent.requestPermission) return true;
+  let r = 'denied'; try { r = await DeviceMotionEvent.requestPermission(); } catch {}
+  if (r !== 'granted') toast('Sin permiso para el sensor de movimiento no puedo contar.', 4500);
+  return r === 'granted';
+}
+/** ¿Dónde se corre? En la calle mide el GPS; en la cinta, el sensor. */
+function runSheet(day) {
+  const duel = myDuel()?.d.metric === 'run';
+  const b = openSheet(`<h2>¿Dónde corres?</h2>
+    <button class="day" id="rOut"><div class="what">En la calle<small>Mide los kilómetros el GPS. Lleva la pantalla encendida.</small></div></button>
+    <button class="day" id="rIn"><div class="what">Corro en cinta<small>El móvil cuenta tus pasos y al acabar pones los kilómetros que marca la cinta.</small></div></button>
+    <p class="soft small">En cinta, el móvil va contigo: en el bolsillo o en el brazo. En la bandeja no cuenta. En la unidad, esos kilómetros valen la mitad de puntos y no sirven para los retos.</p>
+    ${duel ? '<div class="note">Tienes un reto de carrera abierto. Para superarlo hay que correr en la calle, con GPS.</div>' : ''}`);
+  b.querySelector('#rOut').onclick = () => { closeSheet(); startSession('run', day, 0, 'gps'); };
+  b.querySelector('#rIn').onclick = async () => { beep(660, 1); if (await motionAllowed()) { closeSheet(); startSession('run', day, 0, 'cinta'); } };
+}
+/** Pantalla bloqueada, para que el bolsillo no toque nada. Se quita manteniendo pulsado. */
+function lockScreen() {
+  unlockScreen(); const el = document.createElement('div'); el.id = 'lock'; el.className = 'counter motion';
+  el.innerHTML = `<div class="c-mid"><div class="p-phase" id="lkP"></div><div class="p-name" id="lkN"></div><div class="c-n lk-t" id="lkT"></div><div class="pill" id="lkS"></div><p>Móvil al bolsillo o al brazo. No apagues la pantalla: si se apaga, dejo de contar.</p></div>
+    <button class="c-end" id="lkEnd"><i></i><span>Mantén pulsado para desbloquear</span></button>`;
+  document.body.append(el); lockDraw(); Cinta.show();
+  const end = $('lkEnd'); let hold = null; const off = () => { clearTimeout(hold); end.classList.remove('on'); };
+  end.onpointerdown = e => { e.preventDefault(); end.classList.add('on'); hold = setTimeout(unlockScreen, 900); };
+  end.onpointerup = end.onpointerleave = end.onpointercancel = off;
+  end.onkeydown = e => { if (e.key === 'Enter') unlockScreen(); };
+}
+function unlockScreen() { document.getElementById('lock')?.remove(); }
+function lockDraw() {
+  const st = P?.s.steps[P.i]; if (!st || !$('lkN')) return;
+  $('lkP').textContent = P.paused ? 'En pausa' : st.phase || ''; $('lkN').textContent = P.swap || st.side ? '¡Cambia de lado!' : st.n || 'Descanso'; $('lkT').textContent = clock(P.swap || P.left);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Cinta.on) keepAwake(); });
+/** Por qué no vale una carrera en cinta, o null si vale. */
+function cintaBad(p) {
+  if (Cinta.state !== 'ok') return 'El móvil no tiene sensor de movimiento o no me deja usarlo. Sin contar tus pasos no hay carrera que valga.';
+  let need = 0; p.s.steps.forEach((s, i) => { if (p.doneSteps.has(i) && s.phase !== 'Estiramientos') need += s.t || 0; });
+  return Cinta.det.active < Math.max(60, need / 2) ? `Solo he contado ${Cinta.det.n.toLocaleString('es-ES')} pasos. O el móvil iba en la bandeja, o la cinta ha corrido sola.` : null;
+}
+
 /** Lo grabado con Avanzada: ¿es creíble como marcha o como bici? Devuelve el motivo si no lo es. */
 function notCredible(it) {
   const bike = it.kind === 'bike', km = +it.km || 0, v = it.min > 0 ? km / (it.min / 60) : km ? 999 : 0;

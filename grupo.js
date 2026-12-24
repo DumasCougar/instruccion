@@ -13,6 +13,7 @@ const METRICS = {
   walk: { t: 'Marcha', u: 'km' },
   run: { t: 'Carrera', u: 'km' },
   bike: { t: 'Bici', u: 'km' },
+  tread: { t: 'Cinta', u: 'km' },
 };
 const REPS = Object.keys(METRICS).filter(k => METRICS[k].u === 'r');
 const PERIODS = { week: 'Esta semana', month: 'Este mes', all: 'Siempre' };
@@ -62,7 +63,7 @@ function addMarks(day, o) {
 /** Lo que se hizo un día: marcas apuntadas + km del registro. null si no hizo nada. */
 function dayStats(day) {
   const s = Object.assign({}, D.marks?.[day]); let act = Object.values(s).some(v => v > 0);
-  D.log.forEach(l => { if (l.d !== day) return; act = true; if (l.km && ['walk', 'run', 'bike'].includes(l.kind)) s[l.kind] = Math.round(((s[l.kind] || 0) + l.km) * 100) / 100; });
+  D.log.forEach(l => { if (l.d !== day) return; act = true; if (l.km && ['walk', 'run', 'bike'].includes(l.kind)) { const k = l.src === 'cinta' ? 'tread' : l.kind; s[k] = Math.round(((s[k] || 0) + l.km) * 100) / 100; } });
   Object.entries(D.ver?.[day] || {}).forEach(([k, n]) => { const v = Math.min(n, s[k] || 0); if (v > 0) s['v_' + k] = v; });
   return act ? s : null;
 }
@@ -252,7 +253,7 @@ function rankSheet(k) {
   const L = ranking(k), top = L[0].v || 1;
   openSheet(`<div class="eyebrow">${k === 'streak' ? 'Ahora mismo' : PERIODS[period]}</div><h2>${METRICS[k].t}</h2>
     <div>${L.map(x => `<div class="rkp${x.m.me ? ' me' : ''}"><span class="rkn">${x.v ? x.pos + '.º' : '—'}</span>${badged(x.m)}<div class="rkb"><div class="between"><b>${esc(x.m.name)}${x.m.me ? ' (tú)' : ''}</b><span>${x.v ? fmtMark(k, x.v) : 'sin marca'}</span></div><div class="bar"><i style="width:${x.v / top * 100}%"></i></div>${k === 'streak' && x.m.best > x.m.streak ? `<small class="soft">Su mejor racha: ${fmtMark(k, x.m.best)}</small>` : ''}</div></div>`).join('')}</div>
-    <p class="soft small">${k === 'streak' ? 'Cuenta cualquier día con algo hecho: instrucción, marcha, bici, yoga, estiramientos o repeticiones apuntadas. El día de hoy no rompe la racha hasta que acaba.' : METRICS[k].u === 'km' ? 'Solo suma lo grabado con GPS: marcha y bici con Avanzada, y la carrera guiada con la ubicación activada.' : k === 'plank' ? 'Suma la plancha de las sesiones con el Sargento.' : 'Suman las de las sesiones con el Sargento y las que apuntas por tu cuenta.'}</p>`);
+    <p class="soft small">${k === 'streak' ? 'Cuenta cualquier día con algo hecho: instrucción, marcha, bici, yoga, estiramientos o repeticiones apuntadas. El día de hoy no rompe la racha hasta que acaba.' : k === 'tread' ? 'Carrera en cinta: el móvil cuenta los pasos y cada uno pone los kilómetros que marca su cinta. Vale la mitad que correr en la calle y no sirve para los retos.' : METRICS[k].u === 'km' ? 'Solo suma lo grabado con GPS: marcha y bici con Avanzada, y la carrera guiada con la ubicación activada.' : k === 'plank' ? 'Suma la plancha de las sesiones con el Sargento.' : 'Suman las de las sesiones con el Sargento y las que apuntas por tu cuenta.'}</p>`);
 }
 
 // ------------------------------------------------------------------ crear, invitar y unirse (como en Rancho)

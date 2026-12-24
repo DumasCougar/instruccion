@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.17.0';
+const APP_VERSION = '0.18.0';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -462,7 +462,7 @@ function render() {
 }
 const variantOf = d => VARIANTS[d.variant] || VARIANTS.A;
 function dayLabel(d) { return d.kind === 'train' ? variantOf(d).title : (KINDS[d.kind] || KINDS.rest).t; }
-const logLabel = l => l.kind === 'gym' ? 'Gimnasio · tabla ' + l.v : l.kind === 'train' ? (VARIANTS[l.v]?.title || 'Instrucción') : (KINDS[l.kind]?.t || 'Actividad') + (l.km ? ` · ${l.km} km` : '');
+const logLabel = l => l.src === 'cinta' ? `Carrera en cinta${l.km ? ` · ${es(l.km)} km` : ''}` : l.kind === 'gym' ? 'Gimnasio · tabla ' + l.v : l.kind === 'train' ? (VARIANTS[l.v]?.title || 'Instrucción') : (KINDS[l.kind]?.t || 'Actividad') + (l.km ? ` · ${l.km} km` : '');
 
 function viewToday() {
   const d = todayPlan(); const r = rank(); const t = D.rancho;
@@ -486,10 +486,10 @@ function viewToday() {
       <div class="actions">${d.done ? '<span class="pill ok">Hecho ✓</span>' : '<button class="btn primary" id="walkGo">Empezar la marcha</button>'}</div></div>`;
   } else if (['yoga', 'stretch', 'run'].includes(d.kind)) {
     const s = buildFlow(d.kind);
-    const msg = d.done ? 'Cumplido. Así se forja un soldado.' : d.kind === 'run' ? 'Hoy toca correr. Zapatillas puestas y a la calle: yo te voy avisando de cuándo correr y cuándo andar.' : d.kind === 'yoga' ? 'Hoy toca yoga. Un buen soldado también sabe respirar y moverse con control.' : 'Hoy toca estirar. Ocho minutos y tu cuerpo te lo agradece.';
+    const msg = d.done ? 'Cumplido. Así se forja un soldado.' : d.kind === 'run' ? 'Hoy toca correr. Zapatillas puestas, en la calle o en la cinta: yo te voy avisando de cuándo correr y cuándo andar.' : d.kind === 'yoga' ? 'Hoy toca yoga. Un buen soldado también sabe respirar y moverse con control.' : 'Hoy toca estirar. Ocho minutos y tu cuerpo te lo agradece.';
     main = `<div class="card navy">${sarge(msg)}</div>
       <div class="card"><div class="between"><div><div class="eyebrow">Hoy · ${esc(KINDS[d.kind].t)}</div><h2>${esc(s.title)}</h2></div>${d.done ? '<span class="pill ok">Hecho ✓</span>' : `<span class="pill gold">${Math.round(s.secs / 60)} min</span>`}</div>
-      <p class="soft">${esc(s.sub)}</p>${d.kind === 'run' && !d.done ? '<p class="soft small">Solo cuenta con GPS: di que sí a la ubicación y deja la pantalla encendida mientras corres.</p>' : ''}
+      <p class="soft">${esc(s.sub)}</p>${d.kind === 'run' && !d.done ? '<p class="soft small">En la calle cuenta el GPS; en la cinta, el móvil cuenta tus pasos. Deja la pantalla encendida mientras corres.</p>' : ''}
       <button class="btn ${d.done ? 'ghost' : 'primary'} wide" id="goFlow">${d.done ? 'Repetir' : 'Empezar'}</button></div>`;
   } else if (d.kind === 'bike') {
     main = `<div class="card navy">${sarge(d.done ? 'Salida en bici cumplida. Buen trabajo.' : 'Hoy toca bici. Entre 45 y 90 minutos a ritmo cómodo; si hay cuestas, mejor. Casco puesto.')}</div>
@@ -707,14 +707,16 @@ function say(text, append) {
 }
 let wake = null;
 async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
-function startSession(variant, day, min) {
+function startSession(variant, day, min, where) {
+  if (variant === 'run' && !where) return runSheet(day);
   const s = buildSession(variant, day || { min });
-  P = { s, day, i: 0, doneSteps: new Set(), cnt: {}, secs: {}, left: 0, paused: false, timer: null, started: Date.now() };
+  P = { s, day, cinta: where === 'cinta', i: 0, doneSteps: new Set(), cnt: {}, secs: {}, left: 0, paused: false, timer: null, started: Date.now() };
   beep(660, 1); keepAwake();
-  if (s.kind === 'run') Gps.start();
+  if (P.cinta) Cinta.start(); else if (s.kind === 'run') Gps.start();
   $('player').hidden = false; document.body.style.overflow = 'hidden';
   say(s.mode === 'flow' ? `${s.title}. Empezamos.` : `Instrucción ${variant === 'F' ? 'completa' : variant}. Empezamos con el calentamiento.`);
   enterStep();
+  if (P?.cinta) lockScreen();
 }
 function enterStep() {
   clearInterval(P.timer);
@@ -753,14 +755,14 @@ function tick() {
     P.swap--;
     if (P.swap <= 3 && P.swap > 0) beep(P.swap === 1 ? 990 : 770);
     if (!P.swap) { beep(1200, 300); return drawPlayer(); }
-    const e = $('pTime'); if (e) e.textContent = clock(P.swap);
+    const e = $('pTime'); if (e) e.textContent = clock(P.swap); lockDraw();
     return;
   }
   P.left--;
   if (half && P.left <= half) { P.swapped = true; P.swap = SIDE_SECS; sideBeep(); say('Cambia de lado.'); return drawPlayer(); }
   if (P.left <= 3 && P.left > 0) beep(P.left === 1 ? 990 : 770);
   if (P.left <= 0) { beep(1200, 300); return stepDone(); }
-  const b = document.querySelector('#pTime'); if (b) b.textContent = clock(P.left);
+  const b = document.querySelector('#pTime'); if (b) b.textContent = clock(P.left); lockDraw();
   const c = document.querySelector('#pArc'); const st = P.s.steps[P.i]; const tot = st.rest || st.t;
   if (c) c.style.strokeDashoffset = String(603 * (1 - P.left / tot));
 }
@@ -775,11 +777,12 @@ function drawPlayer() {
       ${st.side || P.swap ? `<div class="p-phase">${esc(st.side ? nx.n : st.n)}</div><div class="p-name">¡Cambia de lado!</div>${st.side ? ring(SIDE_SECS) : ring(SIDE_SECS, P.swap)}<i class="exa big small" data-n="${esc(st.side ? nx.n : st.n)}"></i>`
         : st.rest ? `<div class="p-phase">${st.long ? 'Descanso entre rondas' : 'Descanso'}</div><div class="p-name">Respira</div>${ring(st.rest)}${nx ? `<i class="exa big small" data-n="${esc(nx.n)}"></i>` : ''}`
         : `<div class="p-phase">${esc(st.phase)}${twoSides(st) ? ` · ${P.swapped ? 'segundo' : 'primer'} lado` : ''}</div><div class="p-name">${esc(st.n)}</div><i class="exa big" data-n="${esc(st.n)}"></i><p class="p-desc">${esc(st.d)}</p>${st.r ? `<div class="reps">${st.r}<small>repeticiones</small></div>` : ring(st.t)}`}
-      ${!st.rest && !P.swap && countable(st.n) ? '<button class="btn ghost" id="pCount">Contar con el móvil</button>' : ''}${P.s.kind === 'run' ? `<div class="pill" id="pGps">${Gps.text()}</div>` : ''}
+      ${!st.rest && !P.swap && countable(st.n) ? '<button class="btn ghost" id="pCount">Contar con el móvil</button>' : ''}${P.s.kind === 'run' ? `<div class="pill" id="pGps">${(P.cinta ? Cinta : Gps).text()}</div>` : ''}${P.cinta ? '<button class="btn ghost" id="pLock">Bloquear pantalla</button>' : ''}
       <div class="p-next">${P.swap || (twoSides(st) && !P.swapped) ? 'Después: el otro lado' : nx ? 'Después: ' + esc(nx.n) : 'Último ejercicio'}</div>
     </div>
     <div class="p-bot"><button class="btn ghost" id="pB" aria-label="Anterior">◀</button>${st.r && !st.rest ? '<button class="btn primary" id="pDone">Hecho</button>' : `<button class="btn primary" id="pPause">${P.paused ? 'Seguir' : 'Pausa'}</button>`}<button class="btn ghost" id="pN" aria-label="Saltar">▶</button></div>`;
-  mountAnims($('player'));
+  mountAnims($('player')); lockDraw();
+  $('pLock')?.addEventListener('click', lockScreen);
   $('pX').onclick = () => { if (confirm('¿Salir de la instrucción? No se guardará.')) closePlayer(); };
   $('pV').onclick = () => { D.profile.voice = !D.profile.voice; save(); if (!D.profile.voice) vozStop(); drawPlayer(); };
   $('pB').onclick = () => { P.i = Math.max(0, P.i - 1); enterStep(); };
@@ -788,14 +791,15 @@ function drawPlayer() {
   $('pCount')?.addEventListener('click', countStep);
   $('pPause')?.addEventListener('click', () => { P.paused = !P.paused; drawPlayer(); });
 }
-function closePlayer() { clearInterval(P?.timer); Gps.stop(); vozStop(); try { wake?.release(); } catch {} $('player').hidden = true; document.body.style.overflow = ''; P = null; }
+function closePlayer() { clearInterval(P?.timer); Gps.stop(); Cinta.stop(); vozStop(); try { wake?.release(); } catch {} $('player').hidden = true; document.body.style.overflow = ''; P = null; }
 function finishSession() {
   clearInterval(P.timer);
-  const min = Math.max(1, Math.round((Date.now() - P.started) / 60000)), km = P.s.kind === 'run' ? Gps.km() : 0;
+  const min = Math.max(1, Math.round((Date.now() - P.started) / 60000)), cinta = P.cinta; let km = P.s.kind === 'run' && !cinta ? Gps.km() : 0;
   say(P.s.mode === 'flow' ? 'Terminado. Buen trabajo, soldado.' : 'Instrucción terminada. Buen trabajo, soldado.');
-  Gps.stop();
+  Gps.stop(); Cinta.stop();
   const cnt = countSession(P); const vals = {}; REPS.forEach(k => { if (cnt.got[k] || cnt.byTime[k]) vals[k] = cnt.got[k] || 0; });
-  const extra = P.s.kind === 'run' ? `<div class="markrow"><label>Kilómetros con GPS</label><b>${es(km)} km</b></div>`
+  const extra = cinta ? `<div class="markrow"><label for="ckm">Kilómetros que marca la cinta</label><input id="ckm" type="text" inputmode="decimal" maxlength="6" placeholder="0,0" autocomplete="off"></div><p class="soft small">He contado ${Cinta.det.n.toLocaleString('es-ES')} pasos. Los kilómetros tienen que cuadrar con ellos.</p>`
+    : P.s.kind === 'run' ? `<div class="markrow"><label>Kilómetros con GPS</label><b>${es(km)} km</b></div>`
     : Object.keys(vals).length ? repsFields(vals) + `<p class="soft small">${Object.keys(cnt.byTime).length ? 'Era por tiempo: pon las repeticiones que hayas hecho, más o menos.' : 'Es lo que ha contado el Sargento. Corrígelo si hiciste más o menos.'}</p>` : '';
   const why = notWorked(P, km);
   if (why) return shortSession(why, cnt);
@@ -805,11 +809,17 @@ function finishSession() {
     <div class="actions" style="justify-content:center"><button class="btn ghost" data-fb="facil">Fácil</button><button class="btn primary" data-fb="justo">Justo</button><button class="btn ghost" data-fb="duro">Muy duro</button></div></div>`;
   $('player').querySelectorAll('[data-fb]').forEach(b => b.onclick = () => {
     const fb = b.dataset.fb; const s = P.s;
+    if (cinta) {
+      const v = Number($('ckm').value.trim().replace(',', '.'));
+      if (!(v > 0)) return toast('Pon los kilómetros que marca la cinta.');
+      if (v > Cinta.maxKm()) return toast(`No me cuadra. Con ${Cinta.det.n.toLocaleString('es-ES')} pasos y ese tiempo, como mucho ${Cinta.maxKm().toLocaleString('es-ES')} km.`, 5000);
+      km = Math.round(v * 100) / 100;
+    }
     const over = saveCounted(cnt, readReps($('player')));
     if (s.mode === 'flow') {
       if (s.kind === 'run') { if (fb === 'facil') D.levels.run = clamp((D.levels.run ?? 0) + 1, 0, RUN.length - 1); if (fb === 'duro') D.levels.run = clamp((D.levels.run ?? 0) - 1, 0, RUN.length - 1); }
-      D.log.push(Object.assign({ d: todayIso(), kind: s.kind, min, fb }, km > 0 ? { km: clamp(km, 0, 100), src: 'gps' } : {})); D.log = D.log.slice(-300);
-      if (P.day) P.day.done = true; save(); closePlayer(); tab = 'hoy'; render(); toast(KINDS[s.kind].t + ' anotado ✓'); return;
+      D.log.push(Object.assign({ d: todayIso(), kind: s.kind, min, fb }, km > 0 ? { km: clamp(km, 0, 100), src: cinta ? 'cinta' : 'gps' } : {})); D.log = D.log.slice(-300);
+      if (P.day) P.day.done = true; save(); closePlayer(); tab = 'hoy'; render(); toast('Anotado: ' + (cinta ? 'carrera en cinta' : KINDS[s.kind].t.toLowerCase()) + ' ✓'); return;
     }
     const pats = [...new Set(s.exs.map(x => x.p))];
     pats.forEach(p => {
@@ -831,6 +841,7 @@ function notWorked(p, km) {
   const est = s => s.t || (s.r ? s.r * 3 + 5 : 0); let all = 0, did = 0;
   p.s.steps.forEach((s, i) => { if (s.rest) return; all += est(s); if (p.doneSteps.has(i)) did += est(s); });
   if (did < all / 2) return `Te has saltado más de la mitad. Has hecho ${Math.round(did / all * 100)} de cada 100. Eso no es una sesión, es un paseo por la cantina.`;
+  if (p.cinta) return cintaBad(p);
   if (p.s.kind === 'run' && km < .5) return Gps.state === 'no' ? 'Sin GPS no hay carrera que valga. Dale permiso de ubicación y vuelve.' : Gps.bad > Gps.m ? 'A esa velocidad no se corre, se conduce. No cuela.' : `El GPS solo ha visto ${es(km)} km. Con eso no hay carrera que valga.`;
   return null;
 }
