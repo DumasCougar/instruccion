@@ -41,8 +41,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);border-col
 .brand b{font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:15px}
 .avatar{width:40px;height:40px;border-radius:50%;border:0;background:var(--navy);color:#fff;font-weight:700;font-size:14px}
 main{max-width:640px;margin:0 auto;padding:18px 16px calc(100px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px;outline:none}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tabs button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;font-size:12px;font-weight:600;color:var(--soft)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{min-width:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;font-size:12px;font-weight:600;color:var(--soft)}
 .tabs svg{width:24px;height:24px;fill:currentColor}
 .tabs button.on{color:var(--navy)}
 .tabs button.on svg{fill:var(--gold)}
@@ -270,3 +270,7 @@ input[type=checkbox]{accent-color:var(--navy)}
 #lock{z-index:75}#lock .pill{color:var(--ink)}#lock .pill.ko{color:var(--warn)}.lk-t{font-size:min(26vw,130px)}
 
 .bxp{display:block;max-width:100%;max-height:60vh;border-radius:12px;margin:8px auto 0}.bxp[hidden]{display:none}.bxr{border-top:1px solid var(--line);padding-top:6px}.bxr .person span:not(.av):not(.pill){flex:1;min-width:0}.bxr small{display:block;font-weight:500;color:var(--soft);font-size:13px}.bxr .actions{margin:0 0 8px}
+
+/* deportes (0.20.0): seis iconos en una línea */
+@media(max-width:430px){.tabs button{font-size:11px}}@media(max-width:350px){.tabs button{font-size:10px}}
+.spl{border-top:1px solid var(--line);padding:10px 0;display:flex;align-items:center;gap:10px;width:100%;background:none;border-width:1px 0 0;text-align:left;font-size:15px}.spl span:first-child{flex:1;min-width:0}.spl small{display:block;color:var(--soft);font-size:13px}

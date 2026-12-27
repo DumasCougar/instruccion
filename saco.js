@@ -1,4 +1,4 @@
-// Instrucción · «Asalto al saco»: clases de fitboxing (Brooklyn). Se apuntan a mano; para puntuar en la unidad hace falta foto o un compañero que lo confirme
+// Instrucción · pestaña «Deportes» y Fit Boxing. Se apuntan a mano; para puntuar en la unidad hace falta foto o un compañero que lo confirme
 'use strict';
 const BOX_MIN = 47, BOX_ROUNDS = 8;
 const BOX_INT = { 0: 'Suave', 1: 'Normal', 2: 'A tope' };
@@ -51,12 +51,12 @@ async function boxPhoto(file) {
 }
 function boxSheet(date = todayIso()) {
   const today = todayIso(), yest = addDays(today, -1), cur = boxOf(date); let photo = null;
-  const b = openSheet(`<div class="eyebrow">Brooklyn Fitboxing</div><h2>Asalto al saco</h2>
+  const b = openSheet(`<div class="eyebrow">Deportes</div><h2>Fit Boxing</h2>
     ${[today, yest].includes(date) ? `<div class="chips"><button class="chip${date === today ? ' on' : ''}" data-d="${today}">Hoy</button><button class="chip${date === yest ? ' on' : ''}" data-d="${yest}">Ayer</button></div>` : ''}
     <div class="field"><label>Asaltos completados</label><div class="chips mini" id="bxR">${Array.from({ length: BOX_ROUNDS }, (_, i) => `<button class="chip${i + 1 === (cur?.rounds || BOX_ROUNDS) ? ' on' : ''}" data-v="${i + 1}" aria-pressed="${i + 1 === (cur?.rounds || BOX_ROUNDS)}">${i + 1}</button>`).join('')}</div></div>
     <div class="field"><label>Intensidad</label><div class="chips" id="bxI">${Object.entries(BOX_INT).map(([k, v]) => `<button class="chip${+k === (cur?.int ?? 1) ? ' on' : ''}" data-v="${k}" aria-pressed="${+k === (cur?.int ?? 1)}">${v}</button>`).join('')}</div></div>
     <div><div class="markrow"><label for="bxM">Minutos</label><input id="bxM" type="number" inputmode="numeric" min="5" max="90" value="${cur?.min || BOX_MIN}"></div>
-    <div class="markrow"><label for="bxS">Puntuación del saco (opcional)</label><input id="bxS" type="text" inputmode="decimal" maxlength="8" autocomplete="off" value="${cur?.score ? String(cur.score).replace('.', ',') : ''}"></div></div>
+    <div class="markrow"><label for="bxS">Puntuación (opcional)</label><input id="bxS" type="text" inputmode="decimal" maxlength="8" autocomplete="off" value="${cur?.score ? String(cur.score).replace('.', ',') : ''}"></div></div>
     <p class="soft small" id="bxK"></p>
     ${groupsReady ? `<div class="field"><label for="bxF">Foto de la pantalla con tu puntuación</label><input id="bxF" type="file" accept="image/*"><img id="bxP" class="bxp" alt="Foto elegida" hidden>
       <p class="soft small">Con foto, los asaltos puntúan en la unidad. Sin ella, hasta que lo confirme un compañero que estuviera en clase. La foto la ve tu unidad y se borra a las dos semanas: que no salga nadie más.</p></div>` : ''}
@@ -81,7 +81,7 @@ function boxSheet(date = todayIso()) {
     D.log.push(Object.assign({ d: date, kind: 'box', min, rounds, int: val('bxI') }, score ? { score: Math.round(score * 100) / 100 } : {}, boxKcal(min, val('bxI')) ? { kcal: boxKcal(min, val('bxI')) } : {}, plan.undo.length ? { undo: plan.undo } : {}));
     D.log.sort((x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : 0); D.log = D.log.slice(-300);
     boxQueue(date, { rounds, score: score || null, photo });
-    save(); closeSheet(); render(); toast(`${cur ? 'Clase corregida' : 'Clase apuntada'} ✓ ${plan.msg}`, plan.msg ? 5000 : 2600); if (tab === 'hoy') scrollTo(0, 0);
+    save(); closeSheet(); render(); toast(`${cur ? 'Clase corregida' : 'Clase apuntada'} ✓ ${plan.msg}`, plan.msg ? 5000 : 2600); if (tab === 'hoy' || tab === 'deporte') scrollTo(0, 0);
     boxSend();
   };
   if (cur) $b('bxDel').onclick = () => askSheet('¿Borrar esta clase?', 'Se quita de tu registro y de la unidad, y tu semana vuelve a como estaba.', 'Borrar', () => {
@@ -103,7 +103,7 @@ async function boxNow() {
     const q = boxQ(); if (q[day]?.at === o.at) { delete q[day]; store.set(gKey('boxQ'), q); }
   }
 }
-async function boxSend() { await flushBox(); await refreshBoard(); if (tab === 'hoy' && $('player').hidden && $('counter').hidden && $('sheet').hidden) render(); }
+async function boxSend() { await flushBox(); await refreshBoard(); if ((tab === 'hoy' || tab === 'deporte') && $('player').hidden && $('counter').hidden && $('sheet').hidden) render(); }
 
 // ------------------------------------------------------------------ pantallas
 /** Cómo está la clase de cara a la unidad. */
@@ -113,24 +113,33 @@ function boxState(date) {
   const x = board?.boxes?.find(y => y.day === date && board.members.some(m => m.me && m.id === y.id)); if (!x) return '';
   return x.ok ? 'Confirmada por un compañero: puntúa en la unidad.' : x.proof ? 'Con foto: puntúa en la unidad.' : 'Aún no puntúa en la unidad: añade la foto o pide a un compañero que la confirme.';
 }
+/** Deportes de la pestaña «Deportes». Para añadir otro: una línea aquí con su ficha y sus eventos. */
+const SPORTS = [{ k: 'box', card: boxCard, wire: wireBox }];
+function viewSport() {
+  $('view').innerHTML = `<div class="card navy">${sarge('Aquí apuntas los deportes que haces por tu cuenta. Todo suma para tu semana y tu racha.')}</div>${SPORTS.map(s => s.card()).join('')}`;
+  SPORTS.forEach(s => s.wire());
+}
 function boxCard() {
-  const t = todayIso(), l = boxOf(t);
-  if (!l) return todayPlan()?.kind === 'box' ? '' : '<button class="btn ghost wide" id="bxGo">He ido a clase de Brooklyn</button>';
-  const st = boxState(t);
-  return `<div class="card"><div class="between"><div><div class="eyebrow">Asalto al saco · hoy</div><h2>${roundsText(l.rounds)}</h2></div><span class="pill ok">Hecho ✓</span></div>
-    <p class="soft">${l.min} min · ${BOX_INT[l.int].toLowerCase()}${l.score ? ` · puntuación ${es(l.score)}` : ''}${l.kcal ? ` · unas ${l.kcal.toLocaleString('es-ES')} kcal` : ''}</p>
-    ${st ? `<p class="soft small">${st}</p>` : ''}<button class="btn ghost" id="bxGo">Corregir o añadir foto</button></div>`;
+  const t = todayIso(), l = boxOf(t), all = D.log.filter(x => x.kind === 'box').reverse(), best = Math.max(0, ...all.map(x => x.score || 0));
+  const month = all.filter(x => x.d.slice(0, 7) === t.slice(0, 7)), st = l && boxState(t);
+  return `<div class="card"><div class="between"><div><div class="eyebrow">Clase de 8 asaltos</div><h2>Fit Boxing</h2></div>${l ? '<span class="pill ok">Hoy hecho ✓</span>' : '<span class="pill gold">47 min</span>'}</div>
+    ${all.length ? `<div class="stats"><div class="stat"><b>${month.length}</b><small>${month.length === 1 ? 'clase' : 'clases'} este mes</small></div><div class="stat"><b>${month.reduce((n, x) => n + x.rounds, 0)}</b><small>asaltos este mes</small></div><div class="stat"><b>${best ? es(best) : '—'}</b><small>mejor puntuación</small></div></div>` : '<p class="soft">Cuando salgas de clase, apúntala aquí: asaltos, intensidad y tu puntuación.</p>'}
+    ${st ? `<p class="soft small">${st}</p>` : ''}
+    <button class="btn ${l ? 'ghost' : 'primary'} wide" id="bxGo">${l ? 'Corregir o añadir foto' : 'Apuntar una clase'}</button>
+    ${all.length ? `<div><div class="eyebrow">Últimas clases</div>${all.slice(0, 8).map(x => { const edit = x.d >= addDays(t, -13), tag = edit ? 'button' : 'div';
+      return `<${tag} class="spl"${edit ? ` data-bxe="${x.d}"` : ''}><span>${x.d === t ? 'Hoy' : dayMonth(x.d)} · ${roundsText(x.rounds)}<small>${x.min} min · ${BOX_INT[x.int].toLowerCase()}${x.score ? ` · puntuación ${es(x.score)}` : ''}${x.kcal ? ` · unas ${x.kcal.toLocaleString('es-ES')} kcal` : ''}</small></span>${edit ? '<span class="soft small">Corregir</span>' : ''}</${tag}>`; }).join('')}</div>` : ''}</div>`;
 }
 /** Clases de la última semana en la unidad. */
 function boxesCard() {
   const L = (board?.boxes || []).map(x => ({ x, m: board.members.find(m => m.id === x.id) })).filter(y => y.m); if (!L.length) return '';
-  return `<div class="card"><div class="eyebrow">Asalto al saco · clases de la unidad</div>
+  return `<div class="card"><div class="eyebrow">Fit Boxing · clases de la unidad</div>
     ${L.map(({ x, m }) => `<div class="bxr"><div class="person">${face(m)}<span>${m.me ? 'Tú' : esc(m.name)}<small>${dayMonth(x.day)} · ${roundsText(x.rounds)}${x.score ? ` · ${es(x.score)}` : ''}</small></span><span class="pill${x.ok || x.proof ? ' ok' : ''}">${x.ok ? 'Confirmada ✓' : x.proof ? 'Con foto ✓' : 'Sin confirmar'}</span></div>
       ${x.photo || !m.me && !x.ok && !x.proof ? `<div class="actions">${x.photo ? `<button class="btn ghost" data-bxp="${x.id}|${x.day}">Ver la foto</button>` : ''}${!m.me && !x.ok && !x.proof ? `<button class="btn primary" data-bxc="${x.id}|${x.day}">Yo estaba: confirmar</button>` : ''}</div>` : ''}</div>`).join('')}</div>`;
 }
 function wireBox() {
   if ($('bxGo')) $('bxGo').onclick = () => boxSheet();
   if ($('bxPlan')) $('bxPlan').onclick = () => boxSheet();
+  $('view').querySelectorAll('[data-bxe]').forEach(e => e.onclick = () => boxSheet(e.dataset.bxe));
   $('view').querySelectorAll('[data-bxp]').forEach(e => e.onclick = async () => {
     const [u, d] = e.dataset.bxp.split('|');
     try { const p = await cloud.rpc('instr_box_photo', { p_user: u, p_day: d }); if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p || '')) return toast('Esa foto ya no está.'); openSheet(`<h2>Foto de la clase</h2><img class="bxp" src="${p}" alt="Pantalla con la puntuación">`); }

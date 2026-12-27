@@ -14,8 +14,8 @@ const METRICS = {
   run: { t: 'Carrera', u: 'km' },
   bike: { t: 'Bici', u: 'km' },
   tread: { t: 'Cinta', u: 'km' },
-  box: { t: 'Asalto al saco', u: 'a' },
-  boxs: { t: 'Puntuación del saco', u: 'n' },
+  box: { t: 'Fit Boxing', u: 'a' },
+  boxs: { t: 'Puntuación en Fit Boxing', u: 'n' },
 };
 const REPS = Object.keys(METRICS).filter(k => METRICS[k].u === 'r');
 const RIVAL = Object.keys(METRICS).filter(k => k !== 'boxs');   // la puntuación del saco es solo entre quienes van a clase
@@ -111,7 +111,7 @@ const gKey = k => k + '.' + (session?.user?.id || 'x');
 function groupsBoot() { period = store.get('period', 'week'); groupsReady = store.get('groupsReady', false); groupTabShow(); }
 function groupTabShow() {
   const b = document.querySelector('.tabs [data-tab="grupo"]'); b.hidden = !groupsReady;
-  b.parentElement.style.gridTemplateColumns = `repeat(${groupsReady ? 5 : 4},1fr)`;
+  b.parentElement.style.gridTemplateColumns = `repeat(${groupsReady ? 6 : 5},1fr)`;
   if (!groupsReady && tab === 'grupo') tab = 'hoy';
 }
 function groupsReset() { groups = []; grp = null; board = null; boards = {}; lastSync = ''; }
@@ -256,7 +256,7 @@ function rankSheet(k) {
   const L = ranking(k).filter(x => k !== 'boxs' || x.v), top = L[0]?.v || 1;
   openSheet(`<div class="eyebrow">${k === 'streak' ? 'Ahora mismo' : PERIODS[period]}</div><h2>${METRICS[k].t}</h2>
     <div>${L.map(x => `<div class="rkp${x.m.me ? ' me' : ''}"><span class="rkn">${x.v ? x.pos + '.º' : '—'}</span>${badged(x.m)}<div class="rkb"><div class="between"><b>${esc(x.m.name)}${x.m.me ? ' (tú)' : ''}</b><span>${x.v ? fmtMark(k, x.v) : 'sin marca'}</span></div><div class="bar"><i style="width:${x.v / top * 100}%"></i></div>${k === 'streak' && x.m.best > x.m.streak ? `<small class="soft">Su mejor racha: ${fmtMark(k, x.m.best)}</small>` : ''}</div></div>`).join('')}</div>
-    <p class="soft small">${k === 'streak' ? 'Cuenta cualquier día con algo hecho: instrucción, marcha, bici, yoga, estiramientos, clase de saco o repeticiones apuntadas. El día de hoy no rompe la racha hasta que acaba.' : k === 'box' ? 'Asaltos de las clases de Brooklyn. Solo suman los que llevan foto de la puntuación o los ha confirmado un compañero.' : k === 'boxs' ? 'La mejor puntuación de una clase, solo entre quienes van a Brooklyn y la han demostrado. No da puntos.' : k === 'tread' ? 'Carrera en cinta: el móvil cuenta los pasos y cada uno pone los kilómetros que marca su cinta. Vale la mitad que correr en la calle y no sirve para los retos.' : METRICS[k].u === 'km' ? 'Solo suma lo grabado con GPS: marcha y bici con Avanzada, y la carrera guiada con la ubicación activada.' : k === 'plank' ? 'Suma la plancha de las sesiones con el Sargento.' : 'Suman las de las sesiones con el Sargento y las que apuntas por tu cuenta.'}</p>`);
+    <p class="soft small">${k === 'streak' ? 'Cuenta cualquier día con algo hecho: instrucción, marcha, bici, yoga, estiramientos, clase de Fit Boxing o repeticiones apuntadas. El día de hoy no rompe la racha hasta que acaba.' : k === 'box' ? 'Asaltos de las clases de Fit Boxing. Solo suman los que llevan foto de la puntuación o los ha confirmado un compañero.' : k === 'boxs' ? 'La mejor puntuación de una clase, solo entre quienes van a Fit Boxing y la han demostrado. No da puntos.' : k === 'tread' ? 'Carrera en cinta: el móvil cuenta los pasos y cada uno pone los kilómetros que marca su cinta. Vale la mitad que correr en la calle y no sirve para los retos.' : METRICS[k].u === 'km' ? 'Solo suma lo grabado con GPS: marcha y bici con Avanzada, y la carrera guiada con la ubicación activada.' : k === 'plank' ? 'Suma la plancha de las sesiones con el Sargento.' : 'Suman las de las sesiones con el Sargento y las que apuntas por tu cuenta.'}</p>`);
 }
 
 // ------------------------------------------------------------------ crear, invitar y unirse (como en Rancho)
@@ -282,7 +282,7 @@ async function joinGroup(code) {
 }
 function groupJoinSheet(code) {
   const b = openSheet(`<h2>Unirte a una unidad</h2><p>Te han invitado con el código:</p><div class="code">${esc(code)}</div>
-    <p class="soft">La unidad verá tu nombre, tu avatar, tus días seguidos, tu galón de honor tus totales de repeticiones y kilómetros, y tus clases de saco con su foto, si la pones. Nada más: ni tu peso, ni tu perfil, ni tus rutas.</p>
+    <p class="soft">La unidad verá tu nombre, tu avatar, tus días seguidos, tu galón de honor tus totales de repeticiones y kilómetros, y tus clases de Fit Boxing con su foto, si la pones. Nada más: ni tu peso, ni tu perfil, ni tus rutas.</p>
     <div class="actions"><button class="btn primary" id="jOk">Unirme</button><button class="btn ghost" id="jNo">Ahora no</button></div>`);
   b.querySelector('#jOk').onclick = () => joinGroup(code); b.querySelector('#jNo').onclick = closeSheet;
 }
@@ -310,7 +310,7 @@ function groupSheet() {
   const b = openSheet(`<h2>${esc(grp.name)}</h2>
     <div class="field"><label>Quién está</label><div>${M.map(m => `<div class="person">${badged(m)}<span>${esc(m.name)}${honorText(m)}</span>${m.me ? '<span class="pill">Tú</span>' : ''}</div>`).join('')}</div></div>
     <div class="field"><label>Invitar</label><div class="code">${esc(grp.code)}</div></div>
-    <p class="soft small">Quien tenga cuenta en Avanzada o Rancho puede entrar con este código o con el enlace. La unidad ve el nombre, el avatar, los días seguidos, el galón de honor, los totales y las clases de saco de cada uno, con su foto si la pone; nada más.</p>
+    <p class="soft small">Quien tenga cuenta en Avanzada o Rancho puede entrar con este código o con el enlace. La unidad ve el nombre, el avatar, los días seguidos, el galón de honor, los totales y las clases de Fit Boxing de cada uno, con su foto si la pone; nada más.</p>
     <button class="btn primary wide" id="inv">Enviar invitación</button>
     <div class="actions"><button class="btn ghost" id="gRen">Renombrar</button><button class="btn ghost" id="gCod">Cambiar código</button><button class="btn ghost" id="gOut">Salir de la unidad</button></div>`);
   const fail = err => toast(err.message, 5000);
