@@ -1,4 +1,4 @@
--- Instrucción · grupos, clasificación, retos y galón de honor (v0.18.0)
+-- Instrucción · grupos, clasificación, retos y galón de honor (v0.19.0)
 -- Va en el mismo proyecto de Supabase que Avanzada y Rancho, con tablas propias (instr_*). No toca nada de las otras apps.
 -- Los grupos se conectan igual que los hogares de Rancho: código de 6 letras o enlace.
 -- Pegar entero en Supabase → SQL Editor → New query → Run. Se puede ejecutar más de una vez.
@@ -69,6 +69,22 @@ alter table public.instr_groups enable row level security;
 alter table public.instr_members enable row level security;
 alter table public.instr_days enable row level security;
 revoke all on public.instr_groups, public.instr_members, public.instr_days, public.instr_avatars from anon, authenticated;
+
+-- Clases de fitboxing. Puntúan con foto (proof) o si alguien de la unidad confirma que estaba. La foto se borra a los 14 días; proof se queda.
+create table if not exists public.instr_box (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  day date not null,
+  rounds int not null check (rounds between 1 and 8),
+  score numeric check (score > 0 and score <= 100000),
+  photo text,
+  proof boolean not null default false,
+  ok_by uuid references auth.users(id) on delete set null,
+  confirmed boolean not null default false,
+  created_at timestamptz not null default now(),
+  primary key (user_id, day)
+);
+alter table public.instr_box enable row level security;
+revoke all on public.instr_box from anon, authenticated;
 
 -- ---------------------------------------------------------------- acceso (el mismo que para entrar en Instrucción)
 -- La tabla instr_access y su gestión están en el repositorio rancho (supabase.sql, v1.20.0): ejecutar antes aquel.
@@ -187,6 +203,50 @@ begin
   insert into public.instr_avatars (user_id, avatar) values (auth.uid(), p_avatar) on conflict (user_id) do update set avatar = excluded.avatar;
 end; $$;
 
+-- ---------------------------------------------------------------- asalto al saco (fitboxing)
+-- ¿Comparto alguna unidad con esa persona?
+create or replace function public.instr_mate(u uuid) returns boolean
+language sql security definer stable set search_path = public as $$
+  select public.instr_ok() and exists (select 1 from public.instr_members a join public.instr_members b on b.group_id = a.group_id
+    where a.user_id = auth.uid() and b.user_id = u);
+$$;
+-- Una clase por día. Si cambian los asaltos o la puntuación, lo demostrado antes deja de valer.
+create or replace function public.instr_box_save(p_day date, p_rounds int, p_score numeric default null, p_photo text default null) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.instr_ok() then raise exception 'Sin acceso a Instrucción'; end if;
+  if p_day is null or p_day > current_date + 1 or p_day < current_date - 14 then raise exception 'Día no válido'; end if;
+  if p_rounds is null or p_rounds not between 1 and 8 then raise exception 'Asaltos no válidos'; end if;
+  if p_score is not null and not (p_score > 0 and p_score <= 100000) then raise exception 'Puntuación no válida'; end if;
+  if p_photo is not null and (length(p_photo) > 200000 or p_photo !~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$') then raise exception 'Foto no válida'; end if;
+  insert into public.instr_box as b (user_id, day, rounds, score, photo, proof) values (auth.uid(), p_day, p_rounds, p_score, p_photo, p_photo is not null)
+  on conflict (user_id, day) do update set rounds = excluded.rounds, score = excluded.score,
+    photo = case when b.rounds = excluded.rounds and b.score is not distinct from excluded.score then coalesce(excluded.photo, b.photo) else excluded.photo end,
+    proof = excluded.proof or (b.proof and b.rounds = excluded.rounds and b.score is not distinct from excluded.score),
+    ok_by = case when b.rounds = excluded.rounds and b.score is not distinct from excluded.score then b.ok_by end,
+    confirmed = b.confirmed and b.rounds = excluded.rounds and b.score is not distinct from excluded.score;
+  update public.instr_box set photo = null where photo is not null and day < current_date - 14;
+end; $$;
+create or replace function public.instr_box_del(p_day date) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.instr_ok() then raise exception 'Sin acceso a Instrucción'; end if;
+  delete from public.instr_box where user_id = auth.uid() and day = p_day;
+end; $$;
+create or replace function public.instr_box_ok(p_user uuid, p_day date) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_user = auth.uid() then raise exception 'Tu clase la tiene que confirmar otra persona'; end if;
+  if not public.instr_mate(p_user) then raise exception 'No perteneces a su unidad'; end if;
+  update public.instr_box set ok_by = auth.uid(), confirmed = true where user_id = p_user and day = p_day and not confirmed;
+  if not found then raise exception 'Esa clase ya no se puede confirmar'; end if;
+end; $$;
+create or replace function public.instr_box_photo(p_user uuid, p_day date) returns text
+language sql security definer stable set search_path = public as $$
+  select photo from public.instr_box where user_id = p_user and day = p_day and day >= current_date - 14
+    and (public.instr_mate(p_user) or (p_user = auth.uid() and public.instr_ok()));
+$$;
+
 -- ---------------------------------------------------------------- retos: «¡Lo dudo, soldado!»
 -- Qué se le puede discutir a alguien: lo apuntado sin verificar en los últimos 7 días. Se le piden 3 de cada 10 de su mejor día, con tope.
 -- En kilómetros, la mitad de su mejor día del último mes. Marcha se puede pedir siempre; carrera y bici, solo a quien las practica.
@@ -301,16 +361,23 @@ begin
     select d.user_id, d.day, e.key, e.value::text::numeric as v
     from public.instr_days d join mem on mem.user_id = d.user_id cross join lateral jsonb_each(d.stats) e
     where d.day <= t
+    union all
+    select b.user_id, b.day, k.key, k.v from public.instr_box b join mem on mem.user_id = b.user_id
+      cross join lateral (values ('box', b.rounds::numeric), ('boxs', b.score)) as k(key, v)
+    where b.day <= t and (b.proof or b.confirmed) and k.v is not null
   ), sums as (
     select user_id, key, sum(v) as a, sum(v) filter (where day >= date_trunc('month', t)::date) as m,
       sum(v) filter (where day >= date_trunc('week', t)::date) as w
-    from vals group by user_id, key
+    from vals where key <> 'boxs' group by user_id, key
+    union all   -- de la puntuación del saco cuenta la mejor, no la suma
+    select user_id, key, max(v), max(v) filter (where day >= date_trunc('month', t)::date), max(v) filter (where day >= date_trunc('week', t)::date)
+    from vals where key = 'boxs' group by user_id, key
   ), tot as (
     select user_id, jsonb_object_agg(key, a) as a, coalesce(jsonb_object_agg(key, m) filter (where m is not null), '{}') as m,
       coalesce(jsonb_object_agg(key, w) filter (where w is not null), '{}') as w
     from sums group by user_id
   ), wk as (
-    select user_id, date_trunc('week', day)::date as w, key, sum(v) as v from vals group by 1, 2, 3
+    select user_id, date_trunc('week', day)::date as w, key, sum(v) as v from vals where key <> 'boxs' group by 1, 2, 3
     union all
     select d.user_id, date_trunc('week', d.day)::date, 'days', count(*) from public.instr_days d join mem on mem.user_id = d.user_id where d.day <= t group by 1, 2
     union all
@@ -339,6 +406,9 @@ begin
   )
   select jsonb_build_object(
     'group', (select jsonb_build_object('id', x.id, 'name', x.name, 'code', x.code) from public.instr_groups x where x.id = g),
+    'boxes', (select coalesce(jsonb_agg(jsonb_build_object('id', b.user_id, 'day', b.day, 'rounds', b.rounds, 'score', b.score, 'proof', b.proof,
+        'photo', b.photo is not null, 'ok', b.confirmed) order by b.day desc, b.created_at desc), '[]'::jsonb)
+      from public.instr_box b join mem on mem.user_id = b.user_id where b.day > t - 7 and b.day <= t),
     'mayDoubt', public.instr_may_doubt(g),
     'mayVersus', public.instr_may_versus(g),
     -- las marcas solo se enseñan con el reto cerrado
@@ -364,10 +434,12 @@ revoke execute on function public.instr_ok(), public.instr_in(uuid), public.inst
   public.instr_join(text), public.instr_leave(uuid), public.instr_rename(uuid, text), public.instr_new_code(uuid),
   public.instr_sync(jsonb, boolean), public.instr_set_avatar(text), public.instr_board(uuid, date),
   public.instr_duel_km(public.instr_duels), public.instr_doubtable(uuid), public.instr_may_doubt(uuid), public.instr_doubt(uuid, uuid, text), public.instr_prove(uuid, int),
-  public.instr_may_versus(uuid), public.instr_versus_new(uuid, uuid, text), public.instr_versus_send(uuid, int), public.instr_versus_decline(uuid) from public, anon;
-revoke execute on function public.instr_duel_km(public.instr_duels), public.instr_doubtable(uuid), public.instr_may_doubt(uuid), public.instr_may_versus(uuid) from authenticated;   -- solo las usan las de arriba
+  public.instr_may_versus(uuid), public.instr_versus_new(uuid, uuid, text), public.instr_versus_send(uuid, int), public.instr_versus_decline(uuid),
+  public.instr_mate(uuid), public.instr_box_save(date, int, numeric, text), public.instr_box_del(date), public.instr_box_ok(uuid, date), public.instr_box_photo(uuid, date) from public, anon;
+revoke execute on function public.instr_duel_km(public.instr_duels), public.instr_doubtable(uuid), public.instr_may_doubt(uuid), public.instr_may_versus(uuid), public.instr_mate(uuid) from authenticated;   -- solo las usan las de arriba
 grant execute on function public.instr_my_groups(), public.instr_create_group(text), public.instr_join(text), public.instr_leave(uuid),
   public.instr_rename(uuid, text), public.instr_new_code(uuid), public.instr_sync(jsonb, boolean), public.instr_set_avatar(text), public.instr_board(uuid, date),
   public.instr_doubt(uuid, uuid, text), public.instr_prove(uuid, int),
-  public.instr_versus_new(uuid, uuid, text), public.instr_versus_send(uuid, int), public.instr_versus_decline(uuid) to authenticated;
+  public.instr_versus_new(uuid, uuid, text), public.instr_versus_send(uuid, int), public.instr_versus_decline(uuid),
+  public.instr_box_save(date, int, numeric, text), public.instr_box_del(date), public.instr_box_ok(uuid, date), public.instr_box_photo(uuid, date) to authenticated;
 notify pgrst, 'reload schema';

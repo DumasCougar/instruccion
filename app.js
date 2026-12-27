@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.18.0';
+const APP_VERSION = '0.19.0';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -162,6 +162,7 @@ const KINDS = {
   stretch: { t: 'Estiramientos', sub: 'Sesión guiada · unos 8 min', ico: '〰' },
   run: { t: 'Carrera', sub: 'Sesión guiada con avisos', ico: '»' },
   bike: { t: 'Bici', sub: 'Salida de 45 a 90 min', ico: '◎' },
+  box: { t: 'Asalto al saco', sub: 'Clase de Brooklyn Fitboxing · 47 min', ico: '●' },
   rest: { t: 'Descanso', sub: 'Recuperar', ico: '·' },
 };
 const ACTS = { yoga: 'Yoga', estiramientos: 'Estiramientos', correr: 'Salir a correr', bici: 'Bici' };
@@ -341,7 +342,7 @@ function rank() {
   const next = RANKS[i + 1];
   return { name: RANKS[i][1], n, next: next ? next[1] : null, need: next ? next[0] : null, from: RANKS[i][0] };
 }
-const isTrain = l => l.kind === 'train' || l.kind === 'gym';
+const isTrain = l => ['train', 'gym', 'box'].includes(l.kind);
 function weekCount(kind) { const s = D.week?.start; return D.log.filter(l => l.d >= s && (!kind || (kind === 'train' ? isTrain(l) : kind === 'act' ? !isTrain(l) && l.kind !== 'walk' : l.kind === kind))).length; }
 function streakWeeks() {
   let n = 0; let w = mondayOf(todayIso());
@@ -462,7 +463,7 @@ function render() {
 }
 const variantOf = d => VARIANTS[d.variant] || VARIANTS.A;
 function dayLabel(d) { return d.kind === 'train' ? variantOf(d).title : (KINDS[d.kind] || KINDS.rest).t; }
-const logLabel = l => l.src === 'cinta' ? `Carrera en cinta${l.km ? ` · ${es(l.km)} km` : ''}` : l.kind === 'gym' ? 'Gimnasio · tabla ' + l.v : l.kind === 'train' ? (VARIANTS[l.v]?.title || 'Instrucción') : (KINDS[l.kind]?.t || 'Actividad') + (l.km ? ` · ${l.km} km` : '');
+const logLabel = l => l.src === 'cinta' ? `Carrera en cinta${l.km ? ` · ${es(l.km)} km` : ''}` : l.kind === 'box' ? `Asalto al saco · ${roundsText(l.rounds)}` : l.kind === 'gym' ? 'Gimnasio · tabla ' + l.v : l.kind === 'train' ? (VARIANTS[l.v]?.title || 'Instrucción') : (KINDS[l.kind]?.t || 'Actividad') + (l.km ? ` · ${l.km} km` : '');
 
 function viewToday() {
   const d = todayPlan(); const r = rank(); const t = D.rancho;
@@ -491,6 +492,10 @@ function viewToday() {
       <div class="card"><div class="between"><div><div class="eyebrow">Hoy · ${esc(KINDS[d.kind].t)}</div><h2>${esc(s.title)}</h2></div>${d.done ? '<span class="pill ok">Hecho ✓</span>' : `<span class="pill gold">${Math.round(s.secs / 60)} min</span>`}</div>
       <p class="soft">${esc(s.sub)}</p>${d.kind === 'run' && !d.done ? '<p class="soft small">En la calle cuenta el GPS; en la cinta, el móvil cuenta tus pasos. Deja la pantalla encendida mientras corres.</p>' : ''}
       <button class="btn ${d.done ? 'ghost' : 'primary'} wide" id="goFlow">${d.done ? 'Repetir' : 'Empezar'}</button></div>`;
+  } else if (d.kind === 'box') {
+    main = `<div class="card navy">${sarge(d.done ? 'Saco machacado. Hoy ya has cumplido: descansa y come bien.' : 'Hoy toca saco. Ocho asaltos, guantes puestos y sin bajar la guardia.')}</div>
+      ${d.done ? '' : `<div class="card"><div class="between"><div><div class="eyebrow">Hoy · Asalto al saco</div><h2>Clase de Brooklyn</h2></div><span class="pill gold">47 min</span></div>
+      <p class="soft">Cuando salgas de clase, apúntala aquí: asaltos, intensidad y tu puntuación.</p><button class="btn primary wide" id="bxPlan">Apuntar la clase</button></div>`}`;
   } else if (d.kind === 'bike') {
     main = `<div class="card navy">${sarge(d.done ? 'Salida en bici cumplida. Buen trabajo.' : 'Hoy toca bici. Entre 45 y 90 minutos a ritmo cómodo; si hay cuestas, mejor. Casco puesto.')}</div>
       <div class="card"><div class="eyebrow">Hoy · Bici</div><h2>Salida en bici</h2>
@@ -505,7 +510,7 @@ function viewToday() {
   const goal = D.profile.days; const done = weekCount('train'); const walks = weekCount('walk');
   const walkGoal = D.week.days.filter(x => x.kind === 'walk').length;
   const actGoal = D.week.days.filter(x => ['yoga', 'stretch', 'run', 'bike'].includes(x.kind)).length; const acts = weekCount('act');
-  $('view').innerHTML = duelBanner() + versusBanner() + main + weighCard() + `
+  $('view').innerHTML = duelBanner() + versusBanner() + main + boxCard() + weighCard() + `
     ${window.Diana ? Diana.card() : ''}
     <div class="card"><div class="eyebrow">Misión de la semana</div>
       <div class="between"><span>${goal} sesiones de instrucción</span><b>${Math.min(done, goal)} / ${goal}</b></div><div class="bar"><i style="width:${Math.min(100, done / goal * 100)}%"></i></div>
@@ -517,6 +522,7 @@ function viewToday() {
     <div class="card"><div class="eyebrow">El rancho · comida</div>
       ${t ? `<h2>~${t.kcal.toLocaleString('es-ES')} kcal al día</h2><p class="soft">Con unos ${t.protein} g de proteína, para tu objetivo de ${esc(GOALS[D.profile.goal].toLowerCase())}. Es orientativo.</p>`
         : '<p class="soft">Pon tu edad, altura y peso en tu perfil y te calculo cuánto comer.</p>'}
+      ${t && boxExtra() ? `<p class="soft small">Hoy puedes comer unas ${boxExtra().toLocaleString('es-ES')} kcal más: la clase va aparte de tus sesiones de la semana.</p>` : ''}
       <p class="soft small">Pronto Rancho te preguntará si quieres los menús acordes a Instrucción.</p>
       <div class="actions"><a class="btn gold" href="${RANCHO_URL}" target="_blank" rel="noopener">Abrir Rancho</a>${t ? '' : '<button class="btn ghost" id="toProf">Completar perfil</button>'}</div></div>`;
   $('goTrain')?.addEventListener('click', () => startSession(d.variant, d));
@@ -530,7 +536,7 @@ function viewToday() {
   $('bikeGo')?.addEventListener('click', () => goAvanzada('bike', d));
   $('extra')?.addEventListener('click', () => pickExtra());
   $('toProf')?.addEventListener('click', () => onboarding(true));
-  wireMarks(); wireDuels();
+  wireMarks(); wireDuels(); wireBox();
   window.Diana && Diana.wire();
 }
 /** Subir o bajar un ejercicio concreto en su escalera de dificultad. */
@@ -577,10 +583,12 @@ function pickExtra() {
     <div class="field"><label>Minutos de instrucción</label><div class="chips mini" id="xMin">${TIMES.map(m => `<button class="chip${m === minutesOf() ? ' on' : ''}" data-m="${m}">${m}</button>`).join('')}</div></div>
     ${Object.entries(VARIANTS).map(([k, v]) => `<button class="day" data-v="${k}"><div class="ico">▲</div><div class="what">${esc(v.title)}<small>${esc(v.sub)}</small></div></button>`).join('')}
     ${['yoga', 'stretch', 'run'].map(k => `<button class="day" data-v="${k}"><div class="ico">${KINDS[k].ico}</div><div class="what">${esc(KINDS[k].t)}<small>${esc(buildFlow(k).sub)}</small></div></button>`).join('')}
+    <button class="day" data-v="box"><div class="ico">●</div><div class="what">Asalto al saco<small>Apuntar una clase de Brooklyn</small></div></button>
     <button class="day" data-v="bike"><div class="ico">◎</div><div class="what">Bici<small>Se graba con Avanzada</small></div></button>
     <button class="day" data-v="walk"><div class="ico">⛰</div><div class="what">Marcha<small>Se graba con Avanzada</small></div></button>`);
   let xMin; b.querySelector('#xMin').onclick = e => { const c = e.target.closest('.chip'); if (!c) return; xMin = +c.dataset.m; b.querySelectorAll('#xMin .chip').forEach(k => k.classList.toggle('on', k === c)); };
   b.querySelectorAll('[data-v]').forEach(x => x.onclick = () => { closeSheet(); const v = x.dataset.v;
+    if (v === 'box') return boxSheet();
     if (v === 'bike' || v === 'walk') return goAvanzada(v, todayPlan()?.kind === v ? todayPlan() : null);
     startSession(v, todayPlan()?.kind === v ? todayPlan() : null, xMin); });
 }
@@ -634,16 +642,17 @@ function viewWeek() {
     <div class="card"><h3>¿Te cambia la semana?</h3><p class="soft small">Rehaz el plan si cambias los días o el material. Lo ya hecho se queda.</p>
       <div class="actions"><button class="btn ghost" id="redo">Rehacer la semana</button><button class="btn ghost" id="prof">Mi perfil</button></div></div>`;
   $('view').querySelectorAll('.day').forEach(b => b.onclick = () => dayDetail(D.week.days[+b.dataset.i], +b.dataset.i));
-  $('redo').onclick = () => { const done = D.week.days.filter(d => d.done).map(d => d.date); newWeek(D.week.start); D.week.days.forEach(d => { if (done.includes(d.date)) d.done = true; }); save(); render(); toast('Semana rehecha'); };
+  $('redo').onclick = () => { const done = D.week.days.filter(d => d.done).map(d => d.date); newWeek(D.week.start); D.week.days.forEach(d => { if (done.includes(d.date)) { d.done = true; if (boxOf(d.date) && d.kind !== 'walk') d.kind = 'box'; } }); save(); render(); toast('Semana rehecha'); };
   $('prof').onclick = () => onboarding(true);
 }
 function dayDetail(d, i) {
   if (d.kind !== 'train') {
     const b = openSheet(`<div class="eyebrow">${DAYS_L[i]} ${+d.date.slice(8)}</div><h2>${esc(dayLabel(d))}</h2>
       <p class="soft">${d.kind === 'walk' ? 'Caminata de 45 minutos o más. Pulsa «Empezar con Avanzada»: se abre Avanzada, graba la ruta con el reloj y, al terminar, se apunta aquí sola.' : d.kind === 'bike' ? 'Salida de 45 a 90 minutos. Pulsa «Empezar con Avanzada»: graba la salida con el reloj y, al terminar, se apunta aquí sola.' : d.kind === 'run' ? esc(buildFlow('run').title + ': ' + buildFlow('run').sub) : d.kind === 'rest' ? 'Día de descanso. Puedes estirar o dar un paseo tranquilo.' : esc(KINDS[d.kind].sub)}</p>
-      <div class="actions">${['walk', 'bike'].includes(d.kind) && !d.done ? '<button class="btn primary" id="ag">Empezar con Avanzada</button>' : ''}${['yoga', 'stretch', 'run'].includes(d.kind) ? '<button class="btn primary" id="go">Empezar</button>' : ''}</div>
+      <div class="actions">${['walk', 'bike'].includes(d.kind) && !d.done ? '<button class="btn primary" id="ag">Empezar con Avanzada</button>' : ''}${['yoga', 'stretch', 'run'].includes(d.kind) ? '<button class="btn primary" id="go">Empezar</button>' : ''}${d.kind === 'box' && d.date <= todayIso() && (d.done ? boxOf(d.date) : d.date >= addDays(todayIso(), -1)) ? `<button class="btn primary" id="bx">${boxOf(d.date) ? 'Ver o corregir' : 'Apuntar la clase'}</button>` : ''}</div>
       <label>Cambiar este día por</label>
-      <div class="chips">${[['train', 'Instrucción'], ['walk', 'Marcha'], ['run', 'Carrera'], ['bike', 'Bici'], ['yoga', 'Yoga'], ['stretch', 'Estiramientos'], ['rest', 'Descanso']].filter(([k]) => k !== d.kind).map(([k, v]) => `<button class="chip" data-k="${k}">${v}</button>`).join('')}</div>`);
+      <div class="chips">${[['train', 'Instrucción'], ['walk', 'Marcha'], ['run', 'Carrera'], ['bike', 'Bici'], ['yoga', 'Yoga'], ['stretch', 'Estiramientos'], ['box', 'Saco'], ['rest', 'Descanso']].filter(([k]) => k !== d.kind).map(([k, v]) => `<button class="chip" data-k="${k}">${v}</button>`).join('')}</div>`);
+    b.querySelector('#bx')?.addEventListener('click', () => boxSheet(d.date));
     b.querySelector('#ag')?.addEventListener('click', () => { closeSheet(); goAvanzada(d.kind, d); });
     b.querySelector('#go')?.addEventListener('click', () => { closeSheet(); startSession(d.kind, d); });
     b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => { d.kind = x.dataset.k; if (d.kind === 'train') d.variant = d.variant || 'A'; save(); closeSheet(); render(); });
@@ -654,7 +663,7 @@ function dayDetail(d, i) {
     ${['A', 'B'].includes(d.variant) ? `<p class="abnote">Hay dos instrucciones y se van alternando para que cada músculo descanse: la <b>A</b> trabaja piernas, empuje y core; la <b>B</b>, cadera, espalda y core. Hoy toca la <b>${d.variant}</b>.</p>` : ''}
     <ul class="exlist">${s.exs.map(x => `<li><i class="exa" data-n="${esc(x.n)}"></i><span><b>${esc(x.n)}</b><br><small class="soft">${esc(x.d)}</small></span><span>${x.r ? x.r + ' reps' : x.t + ' s'}</span></li>`).join('')}</ul>
     <div class="actions"><button class="btn primary" id="go">Empezar</button>${['A', 'B'].includes(d.variant) ? `<button class="btn ghost" id="sw">Hacer la ${d.variant === 'A' ? 'B' : 'A'}</button>` : ''}<button class="btn ghost" id="rest">Descansar</button></div>
-    <label>O cambiar este día por</label><div class="chips">${[['walk', 'Marcha'], ['run', 'Carrera'], ['bike', 'Bici'], ['yoga', 'Yoga'], ['stretch', 'Estiramientos']].map(([k, v]) => `<button class="chip" data-k="${k}">${v}</button>`).join('')}</div>`);
+    <label>O cambiar este día por</label><div class="chips">${[['walk', 'Marcha'], ['run', 'Carrera'], ['bike', 'Bici'], ['yoga', 'Yoga'], ['stretch', 'Estiramientos'], ['box', 'Saco']].map(([k, v]) => `<button class="chip" data-k="${k}">${v}</button>`).join('')}</div>`);
   b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => { d.kind = x.dataset.k; save(); closeSheet(); render(); });
   b.querySelector('#go').onclick = () => { closeSheet(); startSession(d.variant, d); };
   mountAnims(b);

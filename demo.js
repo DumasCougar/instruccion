@@ -8,6 +8,7 @@ window.InstruccionDemo = function () {
   ];
   const DUELS = [{ id: 'd1', from: 'm1', to: 'demo', metric: 'squat', target: 12, until: Date.now() / 1000 + 41 * 3600, state: 'open' }];
   const VS = [{ id: 'v1', from: 'm2', to: 'demo', metric: 'push', until: Date.now() / 1000 + 30 * 3600, state: 'open', fromDone: true, toDone: false }];
+  const BOXES = [{ id: 'm1', day: addDays(todayIso(), -1), rounds: 8, score: 742, proof: false, photo: false, ok: false }];
   const code = () => Math.random().toString(16).slice(2, 8).toUpperCase();
   const find = id => get('groups', []).find(g => g.id === id);
   const edit = (id, f) => { const L = get('groups', []); f(L.find(g => g.id === id)); set('groups', L); };
@@ -22,6 +23,10 @@ window.InstruccionDemo = function () {
     instr_new_code: a => { const c = code(); edit(a.g, g => { g.code = c; }); return c; },
     instr_set_avatar: () => null,
     instr_sync: a => { const d = get('days', {}); Object.entries(a.p_days).forEach(([k, v]) => { if (!v) { if (a.p_over) delete d[k]; } else if (a.p_over || !d[k]) d[k] = v; }); set('days', d); },
+    instr_box_save: a => { const L = get('boxes', BOXES), o = L.find(x => x.id === 'demo' && x.day === a.p_day), same = o && o.rounds === a.p_rounds && o.score === a.p_score; const img = a.p_photo || (same ? o.img : null); set('boxes', [{ id: 'demo', day: a.p_day, rounds: a.p_rounds, score: a.p_score, img, proof: !!img, photo: !!img, ok: !!(same && o.ok) }, ...L.filter(x => x !== o)]); },
+    instr_box_del: a => set('boxes', get('boxes', BOXES).filter(x => x.id !== 'demo' || x.day !== a.p_day)),
+    instr_box_ok: a => { const L = get('boxes', BOXES); L.find(x => x.id === a.p_user && x.day === a.p_day).ok = true; set('boxes', L); },
+    instr_box_photo: a => get('boxes', BOXES).find(x => x.id === a.p_user && x.day === a.p_day)?.img,
     instr_doubt: a => { set('duels', [{ id: 'd' + Date.now(), from: 'demo', to: a.p_to, metric: a.p_metric, target: 10, until: Date.now() / 1000 + 172800, state: 'open' }, ...get('duels', DUELS)]); return 'd'; },
     instr_prove: a => { const L = get('duels', DUELS); L.find(x => x.id === a.p_id).state = 'ok'; set('duels', L); },
     instr_versus_new: a => { set('versus', [{ id: 'v' + Date.now(), from: 'demo', to: a.p_to, metric: a.p_metric, until: Date.now() / 1000 + 172800, state: 'open', fromDone: false, toDone: false }, ...get('versus', VS)]); return 'v'; },
@@ -34,7 +39,10 @@ window.InstruccionDemo = function () {
       const mateWk = [m => ({ [mon]: { ...m.week, days: 2, v_squat: 175, v_push: 40 }, [addDays(mon, -7)]: { days: 5, squat: 220, push: 60, walk: 18 }, [addDays(mon, -14)]: { days: 3, squat: 90, walk: 9 }, [addDays(mon, -21)]: { days: 4, squat: 150, walk: 11 } }), m => ({ [mon]: { ...m.week, days: 1, v_push: 20 }, [addDays(mon, -7)]: { days: 3, push: 150, bike: 41 }, [addDays(mon, -14)]: { days: 5, push: 180, bike: 60, run: 6 }, [addDays(mon, -21)]: { days: 2, bike: 25 } })];
       const pal = L => get('groups', []).findIndex(x => x.id === a.g) % 2 ? L.slice(1) : L;
       const duels = get('duels', DUELS); if (duels.some(x => x.to === 'demo' && x.state === 'ok')) (wk[mon] = wk[mon] || { days: 0 }).duel = 15;
-      return { group: find(a.g), duels, versus: get('versus', VS), mayVersus: !get('versus', VS).some(x => x.from === 'demo'), mayDoubt: !duels.some(x => x.from === 'demo'), members: [{ id: 'demo', name: 'Raúl', me: true, streak: n, best: n, week: sum(mondayOf(a.p_today)), month: sum(a.p_today.slice(0, 8) + '01'), all: sum(''), weeks: wk }, ...pal(MATES.map((m, i) => ({ ...m, doubt: [{ push: 5, walk: 4 }, { push: 15, pull: 4, walk: 2, bike: 18 }][MATES.indexOf(m)], weeks: mateWk[i](m) })))] };
+      const boxes = get('boxes', BOXES), good = (id, from) => boxes.filter(x => x.id === id && (x.proof || x.ok) && x.day >= from), withBox = m => {
+        ['week', 'month', 'all'].forEach((p, i) => { const L = good(m.id, [mon, a.p_today.slice(0, 8) + '01', ''][i]); if (L.length) m[p] = { ...m[p], box: L.reduce((s, x) => s + x.rounds, 0), boxs: Math.max(...L.map(x => x.score || 0)) }; });
+        good(m.id, '').forEach(x => { const w = m.weeks[mondayOf(x.day)] = m.weeks[mondayOf(x.day)] || { days: 0 }; w.box = (w.box || 0) + x.rounds; }); return m; };
+      return { group: find(a.g), boxes: boxes.map(({ img, ...x }) => x), duels, versus: get('versus', VS), mayVersus: !get('versus', VS).some(x => x.from === 'demo'), mayDoubt: !duels.some(x => x.from === 'demo'), members: [withBox({ id: 'demo', name: 'Raúl', me: true, streak: n, best: n, week: sum(mondayOf(a.p_today)), month: sum(a.p_today.slice(0, 8) + '01'), all: sum(''), weeks: wk }), ...pal(MATES.map((m, i) => ({ ...withBox({ ...m, weeks: mateWk[i](m) }), doubt: [{ push: 5, walk: 4 }, { push: 15, pull: 4, walk: 2, bike: 18 }][MATES.indexOf(m)] })))] };
     },
   };
   return {

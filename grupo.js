@@ -14,12 +14,15 @@ const METRICS = {
   run: { t: 'Carrera', u: 'km' },
   bike: { t: 'Bici', u: 'km' },
   tread: { t: 'Cinta', u: 'km' },
+  box: { t: 'Asalto al saco', u: 'a' },
+  boxs: { t: 'Puntuación del saco', u: 'n' },
 };
 const REPS = Object.keys(METRICS).filter(k => METRICS[k].u === 'r');
+const RIVAL = Object.keys(METRICS).filter(k => k !== 'boxs');   // la puntuación del saco es solo entre quienes van a clase
 const PERIODS = { week: 'Esta semana', month: 'Este mes', all: 'Siempre' };
 const MARK_DAYS = 14;   // días que se guardan en el móvil; lo anterior ya está en la base de datos
 const es = n => (Math.round(n * 10) / 10).toLocaleString('es-ES');
-const fmtMark = (k, v) => { const u = METRICS[k].u; return u === 'd' ? `${v} ${v === 1 ? 'día' : 'días'}` : u === 'km' ? es(v) + ' km' : u === 's' ? (v >= 60 ? `${Math.floor(v / 60)} min${v % 60 ? ' ' + Math.round(v % 60) + ' s' : ''}` : Math.round(v) + ' s') : es(v); };
+const fmtMark = (k, v) => { const u = METRICS[k].u; return u === 'a' ? roundsText(v) : u === 'd' ? `${v} ${v === 1 ? 'día' : 'días'}` : u === 'km' ? es(v) + ' km' : u === 's' ? (v >= 60 ? `${Math.floor(v / 60)} min${v % 60 ? ' ' + Math.round(v % 60) + ' s' : ''}` : Math.round(v) + ' s') : es(v); };
 
 // ------------------------------------------------------------------ marcas propias
 /** A qué marca suma un ejercicio de la sesión y cuántas veces (los que van por pierna cuentan doble). */
@@ -119,7 +122,7 @@ async function groupsStart() {
   catch (err) { if (/could not find the function|schema cache/i.test(err.message)) groupsReady = false; }
   store.set('groupsReady', groupsReady); groupTabShow();
   if (!groupsReady) return;
-  await syncDays();
+  await syncDays(); await flushBox();
   const code = store.get('join', null);
   if (code) { store.set('join', null); return groupJoinSheet(code); }
   if (tab === 'grupo') render();
@@ -161,7 +164,7 @@ function refreshBoard() {
 }
 async function fetchBoard(id) {
   try {
-    await syncDays(); await flushDuel(); await flushVersus();
+    await syncDays(); await flushBox(); await flushDuel(); await flushVersus();
     const b = await cloud.rpc('instr_board', { g: id, p_today: todayIso() });
     keepBoard(id, b);
     // el resto de tus grupos, para ver de un vistazo cómo vas en cada uno
@@ -203,7 +206,7 @@ function ranking(k, bd = board) {
 }
 function sargeGroup() {
   if (board.members.length < 2) return 'Un pelotón de uno no compite con nadie. Pasa el código y trae refuerzos.';
-  const R = Object.keys(METRICS).map(k => ({ k, L: ranking(k) })).filter(x => x.L[0].v > 0);
+  const R = RIVAL.map(k => ({ k, L: ranking(k) })).filter(x => x.L[0].v > 0);
   if (!R.length) return 'Aquí nadie ha hecho nada todavía. El primero que se mueva, manda.';
   const lead = R.filter(x => { const me = x.L.find(y => y.m.me); return me && me.v > 0 && me.pos === 1; });
   if (lead.length === R.length) return 'Vas primero en todo. No te duermas, que vienen por detrás.';
@@ -213,7 +216,7 @@ function sargeGroup() {
 }
 /** Cómo vas en un grupo: en cuántas pruebas con marca vas primero. */
 function standing(bd) {
-  const R = Object.keys(METRICS).map(k => ranking(k, bd)).filter(L => L[0].v > 0);
+  const R = RIVAL.map(k => ranking(k, bd)).filter(L => L[0].v > 0);
   const n = R.filter(L => L.some(x => x.m.me && x.pos === 1)).length;
   return bd.members.length < 2 ? 'Solo tú, falta gente' : !R.length ? 'Sin marcas todavía' : n ? `Mandas en ${n} de ${R.length}` : 'Aún no mandas en ninguna';
 }
@@ -238,22 +241,22 @@ function viewGroup() {
     const mine = !me || !me.v ? '—' : me.pos === 1 ? '1.º' : `${me.pos}.º`;
     return `<button class="rk" data-k="${k}">${top.v ? face(top.m) : '<span class="av none"></span>'}<span class="rk-t"><b>${METRICS[k].t}</b><small>${who}</small></span><span class="rk-me${me?.v && me.pos === 1 ? ' first' : ''}"><b>${mine}</b><small>${me?.v ? 'tú: ' + fmtMark(k, me.v) : 'sin marca'}</small></span></button>`;
   };
-  $('view').innerHTML = `${head}${duelsCard()}${weekCard()}<div class="card navy">${sarge(sargeGroup())}</div>
+  $('view').innerHTML = `${head}${duelsCard()}${weekCard()}${boxesCard()}<div class="card navy">${sarge(sargeGroup())}</div>
     <div class="card"><div class="between"><div class="eyebrow">Racha</div></div>${row('streak')}</div>
     <div class="card"><div class="chips" id="gP">${Object.entries(PERIODS).map(([k, v]) => `<button class="chip${k === period ? ' on' : ''}" data-v="${k}" aria-pressed="${k === period}">${v}</button>`).join('')}</div>
-      <div>${Object.keys(METRICS).filter(k => k !== 'streak').map(row).join('')}</div>
+      <div>${Object.keys(METRICS).filter(k => k !== 'streak' && (!k.startsWith('box') || ranking(k)[0].v)).map(row).join('')}</div>
       <p class="soft small">Toca una prueba para ver la clasificación entera.</p></div>
     ${marksCard()}`;
-  wire(); wireWeek(); wireDuels();
+  wire(); wireWeek(); wireDuels(); wireBox();
   $('gP').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; period = b.dataset.v; store.set('period', period); render(); };
   $('view').querySelectorAll('.rk').forEach(b => b.onclick = () => rankSheet(b.dataset.k));
   wireMarks();
 }
 function rankSheet(k) {
-  const L = ranking(k), top = L[0].v || 1;
+  const L = ranking(k).filter(x => k !== 'boxs' || x.v), top = L[0]?.v || 1;
   openSheet(`<div class="eyebrow">${k === 'streak' ? 'Ahora mismo' : PERIODS[period]}</div><h2>${METRICS[k].t}</h2>
     <div>${L.map(x => `<div class="rkp${x.m.me ? ' me' : ''}"><span class="rkn">${x.v ? x.pos + '.º' : '—'}</span>${badged(x.m)}<div class="rkb"><div class="between"><b>${esc(x.m.name)}${x.m.me ? ' (tú)' : ''}</b><span>${x.v ? fmtMark(k, x.v) : 'sin marca'}</span></div><div class="bar"><i style="width:${x.v / top * 100}%"></i></div>${k === 'streak' && x.m.best > x.m.streak ? `<small class="soft">Su mejor racha: ${fmtMark(k, x.m.best)}</small>` : ''}</div></div>`).join('')}</div>
-    <p class="soft small">${k === 'streak' ? 'Cuenta cualquier día con algo hecho: instrucción, marcha, bici, yoga, estiramientos o repeticiones apuntadas. El día de hoy no rompe la racha hasta que acaba.' : k === 'tread' ? 'Carrera en cinta: el móvil cuenta los pasos y cada uno pone los kilómetros que marca su cinta. Vale la mitad que correr en la calle y no sirve para los retos.' : METRICS[k].u === 'km' ? 'Solo suma lo grabado con GPS: marcha y bici con Avanzada, y la carrera guiada con la ubicación activada.' : k === 'plank' ? 'Suma la plancha de las sesiones con el Sargento.' : 'Suman las de las sesiones con el Sargento y las que apuntas por tu cuenta.'}</p>`);
+    <p class="soft small">${k === 'streak' ? 'Cuenta cualquier día con algo hecho: instrucción, marcha, bici, yoga, estiramientos, clase de saco o repeticiones apuntadas. El día de hoy no rompe la racha hasta que acaba.' : k === 'box' ? 'Asaltos de las clases de Brooklyn. Solo suman los que llevan foto de la puntuación o los ha confirmado un compañero.' : k === 'boxs' ? 'La mejor puntuación de una clase, solo entre quienes van a Brooklyn y la han demostrado. No da puntos.' : k === 'tread' ? 'Carrera en cinta: el móvil cuenta los pasos y cada uno pone los kilómetros que marca su cinta. Vale la mitad que correr en la calle y no sirve para los retos.' : METRICS[k].u === 'km' ? 'Solo suma lo grabado con GPS: marcha y bici con Avanzada, y la carrera guiada con la ubicación activada.' : k === 'plank' ? 'Suma la plancha de las sesiones con el Sargento.' : 'Suman las de las sesiones con el Sargento y las que apuntas por tu cuenta.'}</p>`);
 }
 
 // ------------------------------------------------------------------ crear, invitar y unirse (como en Rancho)
@@ -279,7 +282,7 @@ async function joinGroup(code) {
 }
 function groupJoinSheet(code) {
   const b = openSheet(`<h2>Unirte a una unidad</h2><p>Te han invitado con el código:</p><div class="code">${esc(code)}</div>
-    <p class="soft">La unidad verá tu nombre, tu avatar, tus días seguidos, tu galón de honor y tus totales de repeticiones y kilómetros. Nada más: ni tu peso, ni tu perfil, ni tus rutas.</p>
+    <p class="soft">La unidad verá tu nombre, tu avatar, tus días seguidos, tu galón de honor tus totales de repeticiones y kilómetros, y tus clases de saco con su foto, si la pones. Nada más: ni tu peso, ni tu perfil, ni tus rutas.</p>
     <div class="actions"><button class="btn primary" id="jOk">Unirme</button><button class="btn ghost" id="jNo">Ahora no</button></div>`);
   b.querySelector('#jOk').onclick = () => joinGroup(code); b.querySelector('#jNo').onclick = closeSheet;
 }
@@ -307,7 +310,7 @@ function groupSheet() {
   const b = openSheet(`<h2>${esc(grp.name)}</h2>
     <div class="field"><label>Quién está</label><div>${M.map(m => `<div class="person">${badged(m)}<span>${esc(m.name)}${honorText(m)}</span>${m.me ? '<span class="pill">Tú</span>' : ''}</div>`).join('')}</div></div>
     <div class="field"><label>Invitar</label><div class="code">${esc(grp.code)}</div></div>
-    <p class="soft small">Quien tenga cuenta en Avanzada o Rancho puede entrar con este código o con el enlace. La unidad ve el nombre, el avatar, los días seguidos, el galón de honor y los totales de cada uno; nada más.</p>
+    <p class="soft small">Quien tenga cuenta en Avanzada o Rancho puede entrar con este código o con el enlace. La unidad ve el nombre, el avatar, los días seguidos, el galón de honor, los totales y las clases de saco de cada uno, con su foto si la pone; nada más.</p>
     <button class="btn primary wide" id="inv">Enviar invitación</button>
     <div class="actions"><button class="btn ghost" id="gRen">Renombrar</button><button class="btn ghost" id="gCod">Cambiar código</button><button class="btn ghost" id="gOut">Salir de la unidad</button></div>`);
   const fail = err => toast(err.message, 5000);
