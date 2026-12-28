@@ -1,1 +1,1 @@
-{ "version": "0.20.0", "notes": "Nueva pestaña Deportes, con Fit Boxing (antes «Asalto al saco») como primer deporte" }
+{ "version": "0.20.1", "notes": "Arreglado: abrir la app en otro aparato ya no borra lo que has hecho ni cambia la tabla de la semana" }

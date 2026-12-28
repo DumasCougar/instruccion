@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.20.0';
+const APP_VERSION = '0.20.1';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -188,27 +188,72 @@ const blank = () => ({ v: 1, updatedAt: 0, profile: null, levels: {}, bonus: {},
 const dataKey = () => 'data.' + (session?.user?.id || 'x');
 let saveT = null, saving = false;
 function save(remote = true) {
-  D.updatedAt = Date.now(); store.set(dataKey(), D);
+  D.updatedAt = Date.now(); if (D.week) delete D.week.auto; store.set(dataKey(), D);
   if (!remote) return;
   clearTimeout(saveT); saveT = setTimeout(pushCloud, 1200);
 }
 async function pushCloud() {
   if (saving) { saveT = setTimeout(pushCloud, 1500); return; }
-  saving = true;
+  saving = true; let ch = false;
   const lim = addDays(todayIso(), -MARK_DAYS); [D.marks, D.ver].forEach(o => Object.keys(o || {}).forEach(d => { if (d <= lim) delete o[d]; }));
-  try { await cloud.save(D); store.set('pending', null); } catch { store.set('pending', true); }
-  saving = false;
+  try {
+    ch = absorb((await cloud.load()).data).changed;   // antes de subir se mira si otro aparato ha guardado algo
+    const snap = JSON.parse(JSON.stringify(D));
+    await cloud.save(snap); setSeen(snap.updatedAt); store.set('pending', null);
+  } catch { store.set('pending', true); }
+  saving = false; if (!D) return;
+  if (ch && idle()) render();
   const du = myDuel(); if (tab === 'grupo' || (du && isKm(du.d))) refreshBoard(); else syncDays();
 }
 async function pullCloud() {
-  const local = store.get(dataKey(), null);
-  try {
-    const r = await cloud.load(); userName = r.name || userName;
-    const remote = r.data;
-    D = Object.assign(blank(), (remote && (!local || (remote.updatedAt || 0) >= (local.updatedAt || 0))) ? remote : local || {});
-    if (local && (!remote || (local.updatedAt || 0) > (remote.updatedAt || 0))) pushCloud();
-  } catch { D = Object.assign(blank(), local || {}); }
-  store.set(dataKey(), D);
+  let res = { changed: false, push: false };
+  try { const r = await cloud.load(); userName = r.name || userName; res = absorb(r.data); synced = true; } catch {}
+  if (res.push) pushCloud();
+  return res.changed;
+}
+// ---- varios aparatos con la misma cuenta: lo de uno nunca machaca lo del otro
+let synced = false;   // ¿se ha leído ya la nube en esta visita?
+const seenKey = () => 'seen.' + (session?.user?.id || 'x');
+const setSeen = v => store.set(seenKey(), v);   // última versión de la nube que conoce este aparato
+const idle = () => $('player').hidden && $('sheet').hidden;
+/** Junta lo que hay en la nube con lo de este aparato. */
+function absorb(remote) {
+  if (!D) throw new Error('Sin datos');
+  if (!remote) return { changed: false, push: !!D.profile };
+  const mine = D.updatedAt || 0, theirs = remote.updatedAt || 0, seen = store.get(seenKey(), null);
+  if (mine === theirs) { setSeen(theirs); return { changed: false, push: false }; }
+  if (theirs === seen) return { changed: false, push: true };   // solo ha cambiado este aparato
+  store.set('prev.' + dataKey(), D);   // copia por si acaso
+  if (mine === seen || !D.profile) { adopt(remote); setSeen(theirs); store.set(dataKey(), D); return { changed: true, push: false }; }
+  adopt(mergeData(...(mine > theirs ? [D, remote] : [remote, D])));
+  D.updatedAt = Math.max(Date.now(), mine + 1, theirs + 1); setSeen(theirs); store.set(dataKey(), D);
+  return { changed: true, push: true };
+}
+/** Los dos han cambiado: manda el más reciente (a) y se añade lo que solo tiene el otro (b). */
+function mergeData(a, b) {
+  const o = JSON.parse(JSON.stringify(Object.assign(blank(), a)));
+  const key = l => l.id || (l.kind === 'box' ? 'box ' + l.d : JSON.stringify(Object.keys(l).sort().map(k => [k, l[k]])));
+  const have = new Set(o.log.map(key));
+  o.log = o.log.concat((b.log || []).filter(l => !have.has(key(l)))).sort((x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : 0).slice(-300);
+  const wd = new Set(o.weights.map(w => w.d));
+  o.weights = o.weights.concat((b.weights || []).filter(w => !wd.has(w.d))).sort((x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : 0).slice(-200);
+  ['marks', 'ver'].forEach(m => Object.entries(b[m] || {}).forEach(([d, v]) => { o[m][d] = Object.assign({}, v, o[m][d]); }));
+  const w = o.week, v = b.week;
+  if (v && (!w || (v.start > w.start && !v.auto))) o.week = v;
+  else if (v && w && v.start === w.start) {
+    if (v.days.some(d => d.done) && !w.days.some(d => d.done)) o.week = v;   // la tabla buena es la que ya se está haciendo
+    else w.days.forEach((d, i) => { if (v.days[i].done && !d.done && o.log.some(l => l.d === d.date)) Object.assign(d, v.days[i]); });
+  }
+  return o;
+}
+/** Cambia los datos sin cambiar los objetos: lo que haya abierto en pantalla sigue apuntando a su día. */
+function adopt(n) {
+  n = Object.assign(blank(), JSON.parse(JSON.stringify(n))); const w = D.week;
+  if (w && n.week && w.start === n.week.start) {
+    w.days.forEach((d, i) => { Object.keys(d).forEach(k => delete d[k]); Object.assign(d, n.week.days[i]); });
+    n.week = Object.assign(w, { lastVariant: n.week.lastVariant }); if (!n.week.auto) delete w.auto;
+  }
+  Object.keys(D).forEach(k => delete D[k]); Object.assign(D, n);
 }
 
 // ------------------------------------------------------------------ el plan
@@ -321,7 +366,10 @@ function newWeek(start) {
 }
 function ensureWeek() {
   const m = mondayOf(todayIso());
-  if (!D.week || D.week.start !== m) { newWeek(m); save(); }
+  if (D.week && D.week.start === m) return;
+  // La semana nueva sale sola: no cuenta como cambio del usuario, así un aparato atrasado no pisa lo hecho en otro
+  newWeek(m); D.week.auto = 1; store.set(dataKey(), D);
+  if (synced) { clearTimeout(saveT); saveT = setTimeout(pushCloud, 1200); }
 }
 const todayPlan = () => D.week?.days.find(d => d.date === todayIso());
 
@@ -628,7 +676,10 @@ async function pullInbox() {
     if (bad.length && $('player').hidden) openSheet(`<h2>Esto no cuela</h2>${sarge(bad[bad.length - 1])}<p class="soft">No la apunto en Instrucción. La ruta sigue guardada en Avanzada.</p>`);
   } catch {} finally { inboxBusy = false; }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D && session) { pullInbox(); if (tab === 'grupo') refreshBoard(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D && session) {
+  if (tab === 'grupo') refreshBoard();
+  (idle() ? pullCloud() : Promise.resolve(false)).then(ch => { if (D && idle() && (ch || (D.profile && D.week?.start !== mondayOf(todayIso())))) render(); return pullInbox(); });
+} });
 function viewWeek() {
   const today = todayIso();
   $('view').innerHTML = `<div class="card navy">${sarge(`Esta es tu semana: ${D.profile.days} instrucciones, marcha con Avanzada y ${(D.profile.acts || []).length ? 'tus actividades' : 'descanso'}. Toca un día para verlo o cambiarlo.`)}</div>
@@ -800,6 +851,8 @@ function drawPlayer() {
   $('pCount')?.addEventListener('click', countStep);
   $('pPause')?.addEventListener('click', () => { P.paused = !P.paused; drawPlayer(); });
 }
+/** El día se busca por fecha: la semana puede haberse actualizado mientras entrenabas. */
+function markDone(day) { if (day) (D.week?.days.find(x => x.date === day.date) || day).done = true; }
 function closePlayer() { clearInterval(P?.timer); Gps.stop(); Cinta.stop(); vozStop(); try { wake?.release(); } catch {} $('player').hidden = true; document.body.style.overflow = ''; P = null; }
 function finishSession() {
   clearInterval(P.timer);
@@ -828,7 +881,7 @@ function finishSession() {
     if (s.mode === 'flow') {
       if (s.kind === 'run') { if (fb === 'facil') D.levels.run = clamp((D.levels.run ?? 0) + 1, 0, RUN.length - 1); if (fb === 'duro') D.levels.run = clamp((D.levels.run ?? 0) - 1, 0, RUN.length - 1); }
       D.log.push(Object.assign({ d: todayIso(), kind: s.kind, min, fb }, km > 0 ? { km: clamp(km, 0, 100), src: cinta ? 'cinta' : 'gps' } : {})); D.log = D.log.slice(-300);
-      if (P.day) P.day.done = true; save(); closePlayer(); tab = 'hoy'; render(); toast('Anotado: ' + (cinta ? 'carrera en cinta' : KINDS[s.kind].t.toLowerCase()) + ' ✓'); return;
+      markDone(P.day); save(); closePlayer(); tab = 'hoy'; render(); toast('Anotado: ' + (cinta ? 'carrera en cinta' : KINDS[s.kind].t.toLowerCase()) + ' ✓'); return;
     }
     const pats = [...new Set(s.exs.map(x => x.p))];
     pats.forEach(p => {
@@ -839,7 +892,7 @@ function finishSession() {
     });
     D.log.push({ d: todayIso(), kind: 'train', v: s.variant, min, fb });
     D.log = D.log.slice(-300);
-    if (P.day) P.day.done = true;
+    markDone(P.day);
     save(); closePlayer(); tab = 'hoy'; render();
     toast(over ? `Anotado, pero en ${over} solo daba tiempo a lo que te he puesto.` : fb === 'facil' ? 'Anotado. La próxima subo el nivel.' : fb === 'duro' ? 'Anotado. La próxima bajo un punto.' : 'Anotado. Seguimos subiendo poco a poco.', 3500);
   });
@@ -1043,7 +1096,7 @@ if (window.Diana) Diana.init({
 });
 async function start() {
   $('login').hidden = true; $('app').hidden = false;
-  D = Object.assign(blank(), store.get(dataKey(), {})); render();
+  synced = false; D = Object.assign(blank(), store.get(dataKey(), {})); render();
   await pullCloud(); render(); await pullInbox(); groupsStart();
   if (window.TrincheraNovedades && !DEMO) TrincheraNovedades.check({ current: 'instruccion', user: session.user.id,
     has: async () => { const st = await cloud.rpc('apps_status'); return { avanzada: !!st.avanzada, rancho: !!st.rancho, instruccion: true }; },
