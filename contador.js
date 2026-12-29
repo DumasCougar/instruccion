@@ -145,8 +145,11 @@ function addVerified(day, o) {
   if (!Object.keys(v).length) delete D.ver[day];
 }
 function countSheet() {
-  const b = openSheet(`<h2>Contar con el móvil</h2><p class="soft">Estas repeticiones quedan verificadas y suben tu galón de honor.</p>
-    ${REPS.map(k => `<button class="day" data-c="${k}"><div class="what">${METRICS[k].t}<small>${HOW[k].where}</small></div></button>`).join('')}`);
+  const b = openSheet(`<h2>Contar con el móvil</h2><p class="soft">Las repeticiones quedan verificadas y suben tu galón de honor.</p>
+    ${REPS.map(k => `<button class="day" data-c="${k}"><div class="what">${METRICS[k].t}<small>${HOW[k].where}</small></div></button>`).join('')}
+    <button class="day" id="ctTread"><div class="what">Correr en cinta<small>En el bolsillo o en el brazo. Cuento tus pasos y al acabar pones los kilómetros.</small></div></button>
+    <p class="soft small">La cinta suma a tu racha y a tus kilómetros, pero no al galón: la distancia la pones tú.</p>`);
+  b.querySelector('#ctTread').onclick = treadStart;
   b.querySelectorAll('[data-c]').forEach(x => x.onclick = () => { const k = x.dataset.c; startCounter({ k, done: n => {
     if (!n) return toast('No he contado ninguna. Prueba con «Más sensible».', 4000);
     addVerified(todayIso(), { [k]: n }); save(); render(); toast(`${n} ${METRICS[k].t.toLowerCase()} verificadas ✓`, 3500);
@@ -219,13 +222,61 @@ async function motionAllowed() {
   if (r !== 'granted') toast('Sin permiso para el sensor de movimiento no puedo contar.', 4500);
   return r === 'granted';
 }
+// ------------------------------------------------------------------ cinta por libre, desde «Contar con el móvil»
+const TREAD_MIN = 300;   // menos de cinco minutos en movimiento no es una carrera
+let T = null;
+function treadStart() {
+  closeSheet(); const el = $('counter'); el.hidden = false; el.className = 'counter'; document.body.style.overflow = 'hidden';
+  el.innerHTML = `<div class="c-mid"><div class="p-phase">Contar con el móvil</div><div class="p-name">Correr en cinta</div>
+      <div class="c-pic">${PIC.pocket}</div><p class="p-desc">Lleva el móvil en el bolsillo o en el brazo; en la bandeja de la cinta no cuenta. No apagues la pantalla: si se apaga, dejo de contar.</p></div>
+    <div class="actions"><button class="btn primary" id="cGo">Preparado</button><button class="btn ghost" id="cNo">Cancelar</button></div>`;
+  $('cNo').onclick = treadClose;
+  $('cGo').onclick = async () => { beep(660, 1); if (await motionAllowed()) treadRun(); };
+}
+function treadClose() {
+  clearInterval(T?.timer); T = null; Cinta.stop(); const el = $('counter'); el.hidden = true; el.innerHTML = '';
+  document.body.style.overflow = ''; try { wake?.release(); } catch {}
+}
+function treadRun() {
+  const el = $('counter'); T = { at: Date.now() }; keepAwake(); Cinta.start();
+  el.className = 'counter motion';
+  el.innerHTML = `<div class="c-mid"><div class="p-phase">Correr en cinta</div><div class="c-n lk-t" id="trT">0:00</div><div class="pill" id="lkS"></div><p>Móvil al bolsillo o al brazo y a correr.</p></div>
+    <button class="c-end" id="cEnd"><i></i><span>Mantén pulsado para terminar</span></button>`;
+  Cinta.show();
+  T.timer = setInterval(() => { $('trT').textContent = clock(Math.floor((Date.now() - T.at) / 1000)); }, 500);
+  const end = $('cEnd'); let hold = null; const off = () => { clearTimeout(hold); end.classList.remove('on'); };
+  end.onpointerdown = e => { e.preventDefault(); end.classList.add('on'); hold = setTimeout(treadEnd, 900); };
+  end.onpointerup = end.onpointerleave = end.onpointercancel = off;
+  end.onkeydown = e => { if (e.key === 'Enter') treadEnd(); };
+}
+function treadEnd() {
+  if (!T || T.over) return; T.over = true; clearInterval(T.timer); Cinta.stop(); beep(1200, 300);
+  const el = $('counter'), d = Cinta.det, pasos = d.n.toLocaleString('es-ES'), min = Math.max(1, Math.round((Date.now() - T.at) / 60000));
+  el.className = 'counter';
+  const why = Cinta.state !== 'ok' ? 'El móvil no tiene sensor de movimiento o no me deja usarlo. Sin contar tus pasos no hay carrera que valga.'
+    : d.active < TREAD_MIN ? `He contado ${pasos} pasos. Para que valga tienes que correr al menos 5 minutos con el móvil encima.` : null;
+  if (why) { el.innerHTML = `<div class="c-mid"><div class="p-phase">No cuenta como carrera</div>${sarge(why)}</div><div class="actions"><button class="btn primary" id="cNo">Entendido</button></div>`; $('cNo').onclick = treadClose; return; }
+  el.innerHTML = `<div class="c-mid"><div class="p-phase">Carrera en cinta</div><div class="p-name">¡Buen trabajo!</div><p class="p-desc">${min} minutos y ${pasos} pasos.</p>
+      <div class="fin"><div class="markrow"><label for="ckm">Kilómetros que marca la cinta</label><input id="ckm" type="text" inputmode="decimal" maxlength="6" placeholder="0,0" autocomplete="off"></div></div></div>
+    <div class="actions"><button class="btn primary" id="cGo">Guardar</button><button class="btn ghost" id="cNo">Descartar</button></div>`;
+  $('cNo').onclick = () => { if (confirm('¿Descartar esta carrera? No se guardará.')) treadClose(); };
+  $('cGo').onclick = () => {
+    const v = Number($('ckm').value.trim().replace(',', '.'));
+    if (!(v > 0)) return toast('Pon los kilómetros que marca la cinta.');
+    if (v > Cinta.maxKm()) return toast(`No me cuadra. Con ${pasos} pasos y ese tiempo, como mucho ${Cinta.maxKm().toLocaleString('es-ES')} km.`, 5000);
+    D.log.push({ d: todayIso(), kind: 'run', min, km: Math.round(v * 100) / 100, src: 'cinta' }); D.log = D.log.slice(-300);
+    // si hoy tocaba correr y se ha hecho al menos la mitad, el día queda cumplido
+    const day = todayPlan(); if (day?.kind === 'run' && !day.done && d.active >= buildFlow('run').secs / 2) markDone(day);
+    save(); treadClose(); render(); toast('Anotado: carrera en cinta ✓');
+  };
+}
 /** ¿Dónde se corre? En la calle mide el GPS; en la cinta, el sensor. */
 function runSheet(day) {
   const duel = myDuel()?.d.metric === 'run';
   const b = openSheet(`<h2>¿Dónde corres?</h2>
     <button class="day" id="rOut"><div class="what">En la calle<small>Mide los kilómetros el GPS. Lleva la pantalla encendida.</small></div></button>
     <button class="day" id="rIn"><div class="what">Corro en cinta<small>El móvil cuenta tus pasos y al acabar pones los kilómetros que marca la cinta.</small></div></button>
-    <p class="soft small">En cinta, el móvil va contigo: en el bolsillo o en el brazo. En la bandeja no cuenta. En la unidad, esos kilómetros valen la mitad de puntos y no sirven para los retos.</p>
+    <p class="soft small">En cinta, el móvil va contigo: en el bolsillo o en el brazo. En la bandeja no cuenta. En la unidad, esos kilómetros valen igual que los de la calle, pero no sirven para los retos.</p>
     ${duel ? '<div class="note">Tienes un reto de carrera abierto. Para superarlo hay que correr en la calle, con GPS.</div>' : ''}`);
   b.querySelector('#rOut').onclick = () => { closeSheet(); startSession('run', day, 0, 'gps'); };
   b.querySelector('#rIn').onclick = async () => { beep(660, 1); if (await motionAllowed()) { closeSheet(); startSession('run', day, 0, 'cinta'); } };
