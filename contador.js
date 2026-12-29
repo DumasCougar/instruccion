@@ -1,4 +1,4 @@
-// Instrucción · aquí no se hacen trampas: tiempos creíbles, repeticiones contadas por el móvil y kilómetros con GPS
+// Instrucción · aquí no se hacen trampas: tiempos creíbles, repeticiones contadas por el móvil y pasos en la cinta
 'use strict';
 // Segundos que tarda, como poco, una repetición de verdad
 const MIN_REP = { squat: 1.2, push: 1, lunge: 1.2, pull: 1.5, burpee: 2.2, abs: 1 };
@@ -156,28 +156,6 @@ function countSheet() {
   } }); });
 }
 
-// ------------------------------------------------------------------ GPS de la carrera guiada
-const Gps = {
-  id: null, m: 0, bad: 0, a: null, state: 'off',
-  start() {
-    Object.assign(this, { m: 0, bad: 0, a: null, state: 'wait' });
-    if (!navigator.geolocation) { this.state = 'no'; return; }
-    this.id = navigator.geolocation.watchPosition(p => this.point(p.coords.latitude, p.coords.longitude, p.coords.accuracy, p.timestamp / 1000), e => { this.state = e.code === 1 ? 'no' : this.m ? 'ok' : 'wait'; this.show(); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
-  },
-  stop() { if (this.id !== null) navigator.geolocation.clearWatch(this.id); this.id = null; },
-  /** Suma tramos creíbles; por encima de 23 km/h nadie va corriendo. */
-  point(lat, lon, acc, t) {
-    if (acc > 40) return; this.state = 'ok';
-    if (P?.paused || !this.a) { this.a = [lat, lon, t]; return this.show(); }
-    const r = Math.PI / 180, dy = (lat - this.a[0]) * r, dx = (lon - this.a[1]) * r * Math.cos(lat * r), d = 6371000 * Math.hypot(dx, dy), dt = t - this.a[2];
-    if (d < Math.max(8, acc * .6) || dt <= 0) return this.show();
-    if (d / dt > 6.4) this.bad += d; else this.m += d;
-    this.a = [lat, lon, t]; this.show();
-  },
-  km() { return this.bad > this.m ? 0 : Math.round(this.m / 10) / 100; },
-  text() { return this.state === 'no' ? 'Sin GPS: esta carrera no va a contar' : this.state === 'wait' ? 'Buscando GPS…' : `GPS · ${es(Math.round(this.m / 10) / 100)} km`; },
-  show() { const e = document.getElementById('pGps'); if (e) { e.textContent = this.text(); e.classList.toggle('ko', this.state === 'no'); } },
-};
 // ------------------------------------------------------------------ carrera en cinta: zancadas con el sensor de movimiento
 /** Cuenta pasos andando o corriendo con el móvil encima. En la bandeja de la cinta solo tiembla, y eso no llega al mínimo. */
 class StepDetector {
@@ -270,15 +248,16 @@ function treadEnd() {
     save(); treadClose(); render(); toast('Anotado: carrera en cinta ✓');
   };
 }
-/** ¿Dónde se corre? En la calle mide el GPS; en la cinta, el sensor. */
+/** ¿Dónde se corre? En la calle graba Avanzada con GPS; en la cinta cuenta el sensor. */
 function runSheet(day) {
+  const plan = buildFlow('run');
   const duel = myDuel()?.d.metric === 'run';
-  const b = openSheet(`<h2>¿Dónde corres?</h2>
-    <button class="day" id="rOut"><div class="what">En la calle<small>Mide los kilómetros el GPS. Lleva la pantalla encendida.</small></div></button>
+  const b = openSheet(`<h2>¿Dónde corres?</h2><p class="soft">Te toca: ${esc(plan.sub)}.</p>
+    <button class="day" id="rOut"><div class="what">En la calle<small>Se graba con Avanzada, con GPS y reloj. Al terminar se apunta aquí sola.</small></div></button>
     <button class="day" id="rIn"><div class="what">Corro en cinta<small>El móvil cuenta tus pasos y al acabar pones los kilómetros que marca la cinta.</small></div></button>
-    <p class="soft small">En cinta, el móvil va contigo: en el bolsillo o en el brazo. En la bandeja no cuenta. En la unidad, esos kilómetros valen igual que los de la calle, pero no sirven para los retos.</p>
+    <p class="soft small">En cinta, el móvil va contigo: en el bolsillo o en el brazo. En la bandeja no cuenta. En la unidad, esos kilómetros valen la mitad de puntos y no sirven para los retos.</p>
     ${duel ? '<div class="note">Tienes un reto de carrera abierto. Para superarlo hay que correr en la calle, con GPS.</div>' : ''}`);
-  b.querySelector('#rOut').onclick = () => { closeSheet(); startSession('run', day, 0, 'gps'); };
+  b.querySelector('#rOut').onclick = () => { closeSheet(); goAvanzada('run', day); };
   b.querySelector('#rIn').onclick = async () => { beep(660, 1); if (await motionAllowed()) { closeSheet(); startSession('run', day, 0, 'cinta'); } };
 }
 /** Pantalla bloqueada, para que el bolsillo no toque nada. Se quita manteniendo pulsado. */
@@ -305,10 +284,10 @@ function cintaBad(p) {
   return Cinta.det.active < Math.max(60, need / 2) ? `Solo he contado ${Cinta.det.n.toLocaleString('es-ES')} pasos. O el móvil iba en la bandeja, o la cinta ha corrido sola.` : null;
 }
 
-/** Lo grabado con Avanzada: ¿es creíble como marcha o como bici? Devuelve el motivo si no lo es. */
+/** Lo grabado con Avanzada: ¿es creíble como marcha, carrera o bici? Devuelve el motivo si no lo es. */
 function notCredible(it) {
-  const bike = it.kind === 'bike', km = +it.km || 0, v = it.min > 0 ? km / (it.min / 60) : km ? 999 : 0;
-  if (km < (bike ? 1 : .5)) return `El GPS solo ha visto ${es(km)} km. Con eso no hay ${bike ? 'salida' : 'marcha'} que valga.`;
-  if (v > (bike ? 45 : 9)) return `Has ido a ${v > 900 ? 'una velocidad imposible' : `una media de ${Math.round(v)} km/h`}. Eso no es ${bike ? 'ir en bici' : 'andar'}, eso es ir motorizado.`;
+  const bike = it.kind === 'bike', run = it.kind === 'run', km = +it.km || 0, v = it.min > 0 ? km / (it.min / 60) : km ? 999 : 0;
+  if (km < (bike ? 1 : .5)) return `El GPS solo ha visto ${es(km)} km. Con eso no hay ${bike ? 'salida' : run ? 'carrera' : 'marcha'} que valga.`;
+  if (v > (bike ? 45 : run ? 21 : 9)) return `Has ido a ${v > 900 ? 'una velocidad imposible' : `una media de ${Math.round(v)} km/h`}. Eso no es ${bike ? 'ir en bici' : run ? 'correr' : 'andar'}, eso es ir motorizado.`;
   return null;
 }

@@ -187,8 +187,7 @@ async function tellDuel(text) {
   window.open('https://wa.me/?text=' + encodeURIComponent(text + '\n' + url), '_blank'); closeSheet();
 }
 function proveDuel(d) {
-  if (d.metric === 'run') { const t = todayPlan(); return startSession('run', t?.kind === 'run' ? t : null, 0, 'gps'); }
-  if (isKm(d)) return goAvanzada(d.metric, null);
+  if (isKm(d)) { const t = todayPlan(); return goAvanzada(d.metric, t?.kind === d.metric ? t : null); }
   startCounter({ k: d.metric, target: d.target, auto: true, title: 'Demuéstralo', done: async n => {
     if (n) { addVerified(todayIso(), { [d.metric]: n }); save(); }
     if (n < d.target) { render(); return toast(n ? `${n} de ${d.target}. Descansa y vuelve a intentarlo: aún tienes plazo.` : 'No he contado ninguna. Prueba con «Más sensible».', 5000); }

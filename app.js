@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.22.0';
+const APP_VERSION = '0.23.0';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -160,7 +160,7 @@ const KINDS = {
   walk: { t: 'Marcha', sub: 'Caminata de 45 min o más con Avanzada', ico: '⛰' },
   yoga: { t: 'Yoga', sub: 'Sesión guiada · unos 12 min', ico: '☯' },
   stretch: { t: 'Estiramientos', sub: 'Sesión guiada · unos 8 min', ico: '〰' },
-  run: { t: 'Carrera', sub: 'Sesión guiada con avisos', ico: '»' },
+  run: { t: 'Carrera', sub: 'En la calle con Avanzada, o en cinta', ico: '»' },
   bike: { t: 'Bici', sub: 'Salida de 45 a 90 min', ico: '◎' },
   box: { t: 'Fit Boxing', sub: 'Clase de 8 asaltos · 47 min', ico: '●' },
   rest: { t: 'Descanso', sub: 'Recuperar', ico: '·' },
@@ -549,10 +549,10 @@ function viewToday() {
       <div class="actions">${d.done ? '<span class="pill ok">Hecho ✓</span>' : '<button class="btn primary" id="walkGo">Empezar la marcha</button>'}</div></div>`;
   } else if (['yoga', 'stretch', 'run'].includes(d.kind)) {
     const s = buildFlow(d.kind);
-    const msg = d.done ? 'Cumplido. Así se forja un soldado.' : d.kind === 'run' ? 'Hoy toca correr. Zapatillas puestas, en la calle o en la cinta: yo te voy avisando de cuándo correr y cuándo andar.' : d.kind === 'yoga' ? 'Hoy toca yoga. Un buen soldado también sabe respirar y moverse con control.' : 'Hoy toca estirar. Ocho minutos y tu cuerpo te lo agradece.';
+    const msg = d.done ? 'Cumplido. Así se forja un soldado.' : d.kind === 'run' ? 'Hoy toca correr. Zapatillas puestas, en la calle o en la cinta. Tú eliges el terreno, yo no acepto excusas.' : d.kind === 'yoga' ? 'Hoy toca yoga. Un buen soldado también sabe respirar y moverse con control.' : 'Hoy toca estirar. Ocho minutos y tu cuerpo te lo agradece.';
     main = `<div class="card navy">${sarge(msg)}</div>
       <div class="card"><div class="between"><div><div class="eyebrow">Hoy · ${esc(KINDS[d.kind].t)}</div><h2>${esc(s.title)}</h2></div>${d.done ? '<span class="pill ok">Hecho ✓</span>' : `<span class="pill gold">${Math.round(s.secs / 60)} min</span>`}</div>
-      <p class="soft">${esc(s.sub)}</p>${d.kind === 'run' && !d.done ? '<p class="soft small">En la calle cuenta el GPS; en la cinta, el móvil cuenta tus pasos. Deja la pantalla encendida mientras corres.</p>' : ''}
+      <p class="soft">${esc(s.sub)}</p>${d.kind === 'run' && !d.done ? '<p class="soft small">En la calle, Avanzada graba la carrera con GPS y se apunta aquí sola. En la cinta, el móvil cuenta tus pasos y te aviso de cuándo correr y cuándo andar.</p>' : ''}
       <button class="btn ${d.done ? 'ghost' : 'primary'} wide" id="goFlow">${d.done ? 'Repetir' : 'Empezar'}</button></div>`;
   } else if (d.kind === 'box') {
     main = `<div class="card navy">${sarge(d.done ? 'Fit Boxing cumplido. Hoy ya has cumplido: descansa y come bien.' : 'Hoy toca Fit Boxing. Ocho asaltos, guantes puestos y sin bajar la guardia.')}</div>
@@ -654,15 +654,24 @@ function pickExtra() {
     if (v === 'bike' || v === 'walk') return goAvanzada(v, todayPlan()?.kind === v ? todayPlan() : null);
     startSession(v, todayPlan()?.kind === v ? todayPlan() : null, xMin); });
 }
-// Marcha o bici: se abre Avanzada grabando (la app de Android si está instalada; si no, la web)
+// Marcha, carrera o bici: se abre Avanzada grabando (la app de Android si está instalada; si no, la web)
 function goAvanzada(kind, d) {
   const day = d?.date && d.date <= todayIso() ? d.date : todayIso();
   const web = AVANZADA_URL + '?instruccion=' + kind + '&d=' + day;
   store.set('waitAvz', Date.now());
+  // las Avanzada antiguas mandan la carrera como «marcha»: aquí se recuerda lo que se pidió
+  store.set('runAvz', kind === 'run' ? { d: day, at: Date.now() } : null);
   if (/android/i.test(navigator.userAgent)) {
     location.href = `intent://grabar?tipo=${kind}&d=${day}#Intent;scheme=avanzada;package=es.senda.app;S.browser_fallback_url=${encodeURIComponent(web)};end`;
   } else { const w = window.open(web, '_blank'); if (!w) location.href = web; }
-  toast(kind === 'bike' ? 'Abriendo Avanzada para grabar la salida…' : 'Abriendo Avanzada para grabar la marcha…', 4000);
+  toast(`Abriendo Avanzada para grabar la ${{ bike: 'salida', run: 'carrera' }[kind] || 'marcha'}…`, 4000);
+}
+/** La próxima carrera, más dura o más suave según cómo haya ido. */
+function runLevel(fb) { const n = { facil: 1, duro: -1 }[fb]; if (n) D.levels.run = clamp((D.levels.run ?? 0) + n, 0, RUN.length - 1); }
+function runAsk(it) {
+  const b = openSheet(`<h2>Carrera apuntada ✓</h2><p class="soft">${it.min} min y ${es(it.km)} km desde Avanzada. ¿Cómo te ha ido? El Sargento ajusta la próxima según lo que digas.</p>
+    <div class="actions"><button class="btn ghost" data-fb="facil">Fácil</button><button class="btn primary" data-fb="justo">Justo</button><button class="btn ghost" data-fb="duro">Muy duro</button></div>`);
+  b.querySelectorAll('[data-fb]').forEach(x => x.onclick = () => { const l = D.log.find(y => y.id === it.id); if (l) l.fb = x.dataset.fb; runLevel(x.dataset.fb); save(); closeSheet(); render(); });
 }
 // Lo que Avanzada ha grabado para Instrucción llega al «buzón» de la cuenta: se apunta y se vacía
 let inboxBusy = false;
@@ -674,9 +683,12 @@ async function pullInbox() {
     const seen = new Set(D.log.map(l => l.id).filter(Boolean)); const got = [], bad = [];
     for (const it of box) {
       if (!it || seen.has(it.id)) continue;
+      const ask = store.get('runAvz', null);
+      if (it.kind === 'walk' && ask && ask.d === it.d && Date.now() - ask.at < 864e5) it.kind = 'run';
+      if (it.kind === 'run') store.set('runAvz', null);
       const why = notCredible(it); if (why) { bad.push(why); continue; }
-      D.log.push(Object.assign({ d: it.d || todayIso(), kind: it.kind === 'bike' ? 'bike' : 'walk', min: it.min || 0, id: it.id, src: 'avanzada' }, it.km ? { km: it.km } : {}, it.gain ? { gain: it.gain } : {}));
-      const day = D.week?.days.find(x => x.date === it.d && x.kind === it.kind) || D.week?.days.find(x => x.date === it.d && ['walk', 'bike'].includes(x.kind));
+      D.log.push(Object.assign({ d: it.d || todayIso(), kind: ['bike', 'run'].includes(it.kind) ? it.kind : 'walk', min: it.min || 0, id: it.id, src: 'avanzada' }, it.km ? { km: it.km } : {}, it.gain ? { gain: it.gain } : {}));
+      const day = D.week?.days.find(x => x.date === it.d && x.kind === it.kind) || (it.kind !== 'run' && D.week?.days.find(x => x.date === it.d && ['walk', 'bike'].includes(x.kind)));
       if (day) day.done = true;
       got.push(it);
     }
@@ -685,7 +697,8 @@ async function pullInbox() {
     if (got.length) {
       save(); render();
       const it = got[got.length - 1];
-      toast(`${it.kind === 'bike' ? 'Bici' : 'Marcha'} de ${it.min} min${it.km ? ' y ' + String(it.km).replace('.', ',') + ' km' : ''} apuntada desde Avanzada ✓`, 5000);
+      if (it.kind === 'run' && $('player').hidden && $('counter').hidden) runAsk(it);
+      else toast(`${KINDS[it.kind]?.t || 'Marcha'} de ${it.min} min${it.km ? ' y ' + String(it.km).replace('.', ',') + ' km' : ''} apuntada desde Avanzada ✓`, 5000);
     }
     if (bad.length && $('player').hidden) openSheet(`<h2>Esto no cuela</h2>${sarge(bad[bad.length - 1])}<p class="soft">No la apunto en Instrucción. La ruta sigue guardada en Avanzada.</p>`);
   } catch {} finally { inboxBusy = false; }
@@ -786,7 +799,7 @@ function startSession(variant, day, min, where) {
   const s = buildSession(variant, day || { min });
   P = { s, day, cinta: where === 'cinta', i: 0, doneSteps: new Set(), cnt: {}, secs: {}, left: 0, paused: false, timer: null, started: Date.now() };
   beep(660, 1); keepAwake(); window.ExAnim?.preload(s.steps.filter(x => x.n).map(x => x.n));
-  if (P.cinta) Cinta.start(); else if (s.kind === 'run') Gps.start();
+  if (P.cinta) Cinta.start();
   $('player').hidden = false; document.body.style.overflow = 'hidden';
   say(s.mode === 'flow' ? `${s.title}. Empezamos.` : `Instrucción ${variant === 'F' ? 'completa' : variant}. Empezamos con el calentamiento.`);
   enterStep();
@@ -851,7 +864,7 @@ function drawPlayer() {
       ${st.side || P.swap ? `<div class="p-phase">${esc(st.side ? nx.n : st.n)}</div><div class="p-name">¡Cambia de lado!</div>${st.side ? ring(SIDE_SECS) : ring(SIDE_SECS, P.swap)}<i class="exa big small" data-n="${esc(st.side ? nx.n : st.n)}"></i>`
         : st.rest ? `<div class="p-phase">${st.long ? 'Descanso entre rondas' : 'Descanso'}</div><div class="p-name">Respira</div>${ring(st.rest)}${nx ? `<i class="exa big small" data-n="${esc(nx.n)}"></i>` : ''}`
         : `<div class="p-phase">${esc(st.phase)}${twoSides(st) ? ` · ${P.swapped ? 'segundo' : 'primer'} lado` : ''}</div><div class="p-name">${esc(st.n)}</div><i class="exa big" data-n="${esc(st.n)}"${P.swapped ? ' data-flip="1"' : ''}></i><p class="p-desc">${esc(st.d)}</p>${st.r ? `<div class="reps">${st.r}<small>repeticiones</small></div>` : ring(st.t)}`}
-      ${!st.rest && !P.swap && countable(st.n) ? '<button class="btn ghost" id="pCount">Contar con el móvil</button>' : ''}${P.s.kind === 'run' ? `<div class="pill" id="pGps">${(P.cinta ? Cinta : Gps).text()}</div>` : ''}${P.cinta ? '<button class="btn ghost" id="pLock">Bloquear pantalla</button>' : ''}
+      ${!st.rest && !P.swap && countable(st.n) ? '<button class="btn ghost" id="pCount">Contar con el móvil</button>' : ''}${P.cinta ? `<div class="pill" id="pGps">${Cinta.text()}</div>` : ''}${P.cinta ? '<button class="btn ghost" id="pLock">Bloquear pantalla</button>' : ''}
       <div class="p-next">${P.swap || (twoSides(st) && !P.swapped) ? 'Después: el otro lado' : nx ? 'Después: ' + esc(nx.n) : 'Último ejercicio'}</div>
     </div>
     <div class="p-bot"><button class="btn ghost" id="pB" aria-label="Anterior">◀</button>${st.r && !st.rest ? '<button class="btn primary" id="pDone">Hecho</button>' : `<button class="btn primary" id="pPause">${P.paused ? 'Seguir' : 'Pausa'}</button>`}<button class="btn ghost" id="pN" aria-label="Saltar">▶</button></div>`;
@@ -867,17 +880,16 @@ function drawPlayer() {
 }
 /** El día se busca por fecha: la semana puede haberse actualizado mientras entrenabas. */
 function markDone(day) { if (day) (D.week?.days.find(x => x.date === day.date) || day).done = true; }
-function closePlayer() { clearInterval(P?.timer); Gps.stop(); Cinta.stop(); vozStop(); try { wake?.release(); } catch {} $('player').hidden = true; document.body.style.overflow = ''; P = null; }
+function closePlayer() { clearInterval(P?.timer); Cinta.stop(); vozStop(); try { wake?.release(); } catch {} $('player').hidden = true; document.body.style.overflow = ''; P = null; }
 function finishSession() {
   clearInterval(P.timer);
-  const min = Math.max(1, Math.round((Date.now() - P.started) / 60000)), cinta = P.cinta; let km = P.s.kind === 'run' && !cinta ? Gps.km() : 0;
+  const min = Math.max(1, Math.round((Date.now() - P.started) / 60000)), cinta = P.cinta; let km = 0;
   say(P.s.mode === 'flow' ? 'Terminado. Buen trabajo, soldado.' : 'Instrucción terminada. Buen trabajo, soldado.');
-  Gps.stop(); Cinta.stop();
+  Cinta.stop();
   const cnt = countSession(P); const vals = {}; REPS.forEach(k => { if (cnt.got[k] || cnt.byTime[k]) vals[k] = cnt.got[k] || 0; });
   const extra = cinta ? `<div class="markrow"><label for="ckm">Kilómetros que marca la cinta</label><input id="ckm" type="text" inputmode="decimal" maxlength="6" placeholder="0,0" autocomplete="off"></div><p class="soft small">He contado ${Cinta.det.n.toLocaleString('es-ES')} pasos. Los kilómetros tienen que cuadrar con ellos.</p>`
-    : P.s.kind === 'run' ? `<div class="markrow"><label>Kilómetros con GPS</label><b>${es(km)} km</b></div>`
     : Object.keys(vals).length ? repsFields(vals) + `<p class="soft small">${Object.keys(cnt.byTime).length ? 'Era por tiempo: pon las repeticiones que hayas hecho, más o menos.' : 'Es lo que ha contado el Sargento. Corrígelo si hiciste más o menos.'}</p>` : '';
-  const why = notWorked(P, km);
+  const why = notWorked(P);
   if (why) return shortSession(why, cnt);
   $('player').innerHTML = `<div class="p-mid"><div class="p-phase">Instrucción terminada</div><div class="p-name">¡Buen trabajo!</div>
     <p class="p-desc">${min} ${min === 1 ? 'minuto' : 'minutos'}. ¿Cómo te ha ido? El Sargento ajusta la próxima según lo que digas.</p>
@@ -893,8 +905,8 @@ function finishSession() {
     }
     const over = saveCounted(cnt, readReps($('player')));
     if (s.mode === 'flow') {
-      if (s.kind === 'run') { if (fb === 'facil') D.levels.run = clamp((D.levels.run ?? 0) + 1, 0, RUN.length - 1); if (fb === 'duro') D.levels.run = clamp((D.levels.run ?? 0) - 1, 0, RUN.length - 1); }
-      D.log.push(Object.assign({ d: todayIso(), kind: s.kind, min, fb }, km > 0 ? { km: clamp(km, 0, 100), src: cinta ? 'cinta' : 'gps' } : {})); D.log = D.log.slice(-300);
+      if (s.kind === 'run') runLevel(fb);
+      D.log.push(Object.assign({ d: todayIso(), kind: s.kind, min, fb }, km > 0 ? { km: clamp(km, 0, 100), src: 'cinta' } : {})); D.log = D.log.slice(-300);
       markDone(P.day); save(); closePlayer(); tab = 'hoy'; render(); toast('Anotado: ' + (cinta ? 'carrera en cinta' : KINDS[s.kind].t.toLowerCase()) + ' ✓'); return;
     }
     const pats = [...new Set(s.exs.map(x => x.p))];
@@ -912,13 +924,12 @@ function finishSession() {
   });
 }
 
-/** ¿Se ha hecho de verdad? Menos de la mitad del trabajo, o correr sin GPS, no cuenta como sesión. */
-function notWorked(p, km) {
+/** ¿Se ha hecho de verdad? Menos de la mitad del trabajo no cuenta como sesión. */
+function notWorked(p) {
   const est = s => s.t || (s.r ? s.r * 3 + 5 : 0); let all = 0, did = 0;
   p.s.steps.forEach((s, i) => { if (s.rest) return; all += est(s); if (p.doneSteps.has(i)) did += est(s); });
   if (did < all / 2) return `Te has saltado más de la mitad. Has hecho ${Math.round(did / all * 100)} de cada 100. Eso no es una sesión, es un paseo por la cantina.`;
   if (p.cinta) return cintaBad(p);
-  if (p.s.kind === 'run' && km < .5) return Gps.state === 'no' ? 'Sin GPS no hay carrera que valga. Dale permiso de ubicación y vuelve.' : Gps.bad > Gps.m ? 'A esa velocidad no se corre, se conduce. No cuela.' : `El GPS solo ha visto ${es(km)} km. Con eso no hay carrera que valga.`;
   return null;
 }
 function shortSession(why, cnt) {
