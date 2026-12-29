@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.20.1';
+const APP_VERSION = '0.21.0';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -46,7 +46,7 @@ async function fresh() {
 let cloud = {
   login: (email, password) => authFetch('/auth/v1/token?grant_type=password', { email, password }),
   async rpc(fn, args) { await fresh(); return authFetch('/rest/v1/rpc/' + fn, args || {}, 'POST', session.access_token); },
-  async load() { await fresh(); const u = await authFetch('/auth/v1/user', null, 'GET', session.access_token); return { data: u.user_metadata?.instruccion || null, name: u.user_metadata?.name || '' }; },
+  async load() { await fresh(); const u = await authFetch('/auth/v1/user', null, 'GET', session.access_token); return { data: u.user_metadata?.instruccion || null, name: u.user_metadata?.name || '', user: u }; },
   async save(data) { await fresh(); await authFetch('/auth/v1/user', { data: { instruccion: data } }, 'PUT', session.access_token); },
   async inbox() { await fresh(); const u = await authFetch('/auth/v1/user', null, 'GET', session.access_token); return u.user_metadata?.instruccion_inbox || []; },
   async setInbox(a) { await fresh(); await authFetch('/auth/v1/user', { data: { instruccion_inbox: a } }, 'PUT', session.access_token); },
@@ -205,9 +205,23 @@ async function pushCloud() {
   if (ch && idle()) render();
   const du = myDuel(); if (tab === 'grupo' || (du && isKm(du.d))) refreshBoard(); else syncDays();
 }
+// ---- la cara es la misma en Rancho, Avanzada e Instrucción (user_metadata.avatar). avatarT dice qué versión de la común tiene ya este perfil
+function sameAvatar(user) {
+  const a = Avatar.from(user);
+  if (D.avatarPend || (a.t && a.t === D.avatarT && D.avatar !== a.c)) return putAvatar();   // cambiado aquí y sin subir
+  if (a.t && a.t !== D.avatarT) { D.avatar = a.c; D.avatarT = a.t; save(); }                // cambiado en otra app
+}
+async function putAvatar() {
+  if (DEMO || !Avatar.valid(D.avatar)) return;
+  const t = D.avatarT = D.avatarPend || Date.now();
+  try {
+    await Avatar.store({ c: D.avatar, k: {}, t }, 'instruccion', async () => (await cloud.load()).user, async data => { await fresh(); await authFetch('/auth/v1/user', { data }, 'PUT', session.access_token); });
+    if (D.avatarPend === t) { delete D.avatarPend; save(); }
+  } catch {}
+}
 async function pullCloud() {
   let res = { changed: false, push: false };
-  try { const r = await cloud.load(); userName = r.name || userName; res = absorb(r.data); synced = true; } catch {}
+  try { const r = await cloud.load(); userName = r.name || userName; res = absorb(r.data); synced = true; if (r.user) sameAvatar(r.user); } catch {}
   if (res.push) pushCloud();
   return res.changed;
 }
@@ -725,7 +739,7 @@ function dayDetail(d, i) {
 // animaciones de los ejercicios (anim.js)
 function mountAnims(root) {
   if (!window.ExAnim) return;
-  root.querySelectorAll('.exa[data-n]').forEach(x => { if (!ExAnim.has(x.dataset.n)) { x.remove(); return; } x.replaceChildren(ExAnim.make(x.dataset.n).el); });
+  root.querySelectorAll('.exa[data-n]').forEach(x => { if (!ExAnim.has(x.dataset.n)) { x.remove(); return; } x.replaceChildren(ExAnim.make(x.dataset.n, { small: !x.classList.contains('big'), flip: x.dataset.flip }).el); });
 }
 
 // ------------------------------------------------------------------ sesión guiada
@@ -771,7 +785,7 @@ function startSession(variant, day, min, where) {
   if (variant === 'run' && !where) return runSheet(day);
   const s = buildSession(variant, day || { min });
   P = { s, day, cinta: where === 'cinta', i: 0, doneSteps: new Set(), cnt: {}, secs: {}, left: 0, paused: false, timer: null, started: Date.now() };
-  beep(660, 1); keepAwake();
+  beep(660, 1); keepAwake(); window.ExAnim?.preload(s.steps.filter(x => x.n).map(x => x.n));
   if (P.cinta) Cinta.start(); else if (s.kind === 'run') Gps.start();
   $('player').hidden = false; document.body.style.overflow = 'hidden';
   say(s.mode === 'flow' ? `${s.title}. Empezamos.` : `Instrucción ${variant === 'F' ? 'completa' : variant}. Empezamos con el calentamiento.`);
@@ -836,7 +850,7 @@ function drawPlayer() {
     <div class="p-mid ${st.rest || P.swap ? 'p-rest' : ''}">
       ${st.side || P.swap ? `<div class="p-phase">${esc(st.side ? nx.n : st.n)}</div><div class="p-name">¡Cambia de lado!</div>${st.side ? ring(SIDE_SECS) : ring(SIDE_SECS, P.swap)}<i class="exa big small" data-n="${esc(st.side ? nx.n : st.n)}"></i>`
         : st.rest ? `<div class="p-phase">${st.long ? 'Descanso entre rondas' : 'Descanso'}</div><div class="p-name">Respira</div>${ring(st.rest)}${nx ? `<i class="exa big small" data-n="${esc(nx.n)}"></i>` : ''}`
-        : `<div class="p-phase">${esc(st.phase)}${twoSides(st) ? ` · ${P.swapped ? 'segundo' : 'primer'} lado` : ''}</div><div class="p-name">${esc(st.n)}</div><i class="exa big" data-n="${esc(st.n)}"></i><p class="p-desc">${esc(st.d)}</p>${st.r ? `<div class="reps">${st.r}<small>repeticiones</small></div>` : ring(st.t)}`}
+        : `<div class="p-phase">${esc(st.phase)}${twoSides(st) ? ` · ${P.swapped ? 'segundo' : 'primer'} lado` : ''}</div><div class="p-name">${esc(st.n)}</div><i class="exa big" data-n="${esc(st.n)}"${P.swapped ? ' data-flip="1"' : ''}></i><p class="p-desc">${esc(st.d)}</p>${st.r ? `<div class="reps">${st.r}<small>repeticiones</small></div>` : ring(st.t)}`}
       ${!st.rest && !P.swap && countable(st.n) ? '<button class="btn ghost" id="pCount">Contar con el móvil</button>' : ''}${P.s.kind === 'run' ? `<div class="pill" id="pGps">${(P.cinta ? Cinta : Gps).text()}</div>` : ''}${P.cinta ? '<button class="btn ghost" id="pLock">Bloquear pantalla</button>' : ''}
       <div class="p-next">${P.swap || (twoSides(st) && !P.swapped) ? 'Después: el otro lado' : nx ? 'Después: ' + esc(nx.n) : 'Último ejercicio'}</div>
     </div>
@@ -1094,10 +1108,14 @@ if (window.Diana) Diana.init({
   today: () => { const d = D && todayPlan(); return !d ? 'instrucción' : d.kind === 'train' ? VARIANTS[d.variant]?.sub.toLowerCase() || 'instrucción' : (KINDS[d.kind] || KINDS.rest).t.toLowerCase(); },
   onStart: () => { tab = 'hoy'; render(); window.scrollTo(0, 0); },
 });
+// Apunta el último acceso (se ve en Usuarios): al abrir la app y al volver a ella, como mucho una vez cada 10 minutos
+let seenAt = 0;
+function touchSeen() { if (DEMO || !session || !D || !navigator.onLine || Date.now() - seenAt < 6e5) return; seenAt = Date.now(); cloud.rpc('touch').catch(() => { seenAt = 0; }); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') touchSeen(); });
 async function start() {
   $('login').hidden = true; $('app').hidden = false;
   synced = false; D = Object.assign(blank(), store.get(dataKey(), {})); render();
-  await pullCloud(); render(); await pullInbox(); groupsStart();
+  await pullCloud(); render(); touchSeen(); await pullInbox(); groupsStart();
   if (window.TrincheraNovedades && !DEMO) TrincheraNovedades.check({ current: 'instruccion', user: session.user.id,
     has: async () => { const st = await cloud.rpc('apps_status'); return { avanzada: !!st.avanzada, rancho: !!st.rancho, instruccion: true }; },
     open: async app => { const w = window.open('about:blank', '_blank');

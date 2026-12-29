@@ -184,16 +184,9 @@ function keepBoard(id, b) {
 // ------------------------------------------------------------------ avatares
 const face = (m, cls = '') => `<span class="av ${cls}">${Avatar.of(m.me && D?.avatar || m.avatar, m.id)}</span>`;
 const myFace = () => Avatar.of(D?.avatar, session?.user?.id);
-function avatarSheet(code) {
-  let c = code || (Avatar.valid(D.avatar) ? D.avatar : Avatar.auto(session.user.id));
-  const b = openSheet(`<h2>Mi avatar</h2><div class="avbig" id="avP"></div>
-    <p class="soft small" style="text-align:center">Toca cada parte para ir cambiándola.</p>
-    <div class="chips">${Avatar.PARTS.map(([n], i) => `<button class="chip" data-p="${i}">${n}</button>`).join('')}</div>
-    <div class="actions"><button class="btn primary" id="avOk">Guardar</button><button class="btn ghost" id="avR">Al azar</button></div>`);
-  const draw = () => { b.querySelector('#avP').innerHTML = Avatar.svg(c); }; draw();
-  b.querySelectorAll('[data-p]').forEach(x => x.onclick = () => { c = Avatar.cycle(c, +x.dataset.p); draw(); });
-  b.querySelector('#avR').onclick = () => { c = Avatar.random(); draw(); };
-  b.querySelector('#avOk').onclick = () => { D.avatar = c; save(); closeSheet(); render(); toast('Avatar guardado ✓'); };
+function avatarSheet() {
+  Avatar.edit({ app: 'instruccion', id: session.user.id, state: { c: D.avatar }, sheet: (t, html) => openSheet(`<h2>${esc(t)}</h2>${html}`), close: closeSheet, toast,
+    save: async st => { D.avatar = st.c; D.avatarPend = st.t; save(); render(); putAvatar(); } });
 }
 
 // ------------------------------------------------------------------ clasificación
