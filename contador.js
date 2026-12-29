@@ -147,8 +147,10 @@ function addVerified(day, o) {
 function countSheet() {
   const b = openSheet(`<h2>Contar con el móvil</h2><p class="soft">Las repeticiones quedan verificadas y suben tu galón de honor.</p>
     ${REPS.map(k => `<button class="day" data-c="${k}"><div class="what">${METRICS[k].t}<small>${HOW[k].where}</small></div></button>`).join('')}
-    <button class="day" id="ctTread"><div class="what">Correr en cinta<small>En el bolsillo o en el brazo. Cuento tus pasos y al acabar pones los kilómetros.</small></div></button>
-    <p class="soft small">La cinta suma a tu racha y a tus kilómetros, pero no al galón: la distancia la pones tú.</p>`);
+    <button class="day" id="ctRun"><div class="what">Correr en la calle<small>Se graba con Avanzada, con GPS</small></div></button>
+    <button class="day" id="ctTread"><div class="what">Correr en cinta<small>En el bolsillo o en el brazo</small></div></button>
+    <p class="soft small">Al terminar en la calle, la carrera se apunta aquí sola. La cinta suma a tu racha y a tus kilómetros, pero no al galón: la distancia la pones tú.</p>`);
+  b.querySelector('#ctRun').onclick = () => { closeSheet(); const t = todayPlan(); goAvanzada('run', t?.kind === 'run' ? t : null); };
   b.querySelector('#ctTread').onclick = treadStart;
   b.querySelectorAll('[data-c]').forEach(x => x.onclick = () => { const k = x.dataset.c; startCounter({ k, done: n => {
     if (!n) return toast('No he contado ninguna. Prueba con «Más sensible».', 4000);

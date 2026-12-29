@@ -99,7 +99,7 @@ function marksSheet(day = todayIso()) {
 function marksCard() {
   const m = D.marks?.[todayIso()] || {}, ver = D.ver?.[todayIso()] || {}; const has = REPS.filter(k => m[k]);
   return `<div class="card"><div class="eyebrow">Mis repeticiones de hoy</div>
-    ${has.length ? `<ul class="exlist">${has.map(k => `<li><span>${METRICS[k].t}</span><span>${es(m[k])}${ver[k] ? ` · ${ver[k] >= m[k] ? '' : es(ver[k]) + ' '}verificadas ✓` : ''}</span></li>`).join('')}</ul>` : '<p class="soft small">¿Flexiones, sentadillas o cinta por tu cuenta? Deja que lo cuente el móvil.</p>'}
+    ${has.length ? `<ul class="exlist">${has.map(k => `<li><span>${METRICS[k].t}</span><span>${es(m[k])}${ver[k] ? ` · ${ver[k] >= m[k] ? '' : es(ver[k]) + ' '}verificadas ✓` : ''}</span></li>`).join('')}</ul>` : '<p class="soft small">¿Flexiones, sentadillas o carrera por tu cuenta? Deja que lo cuente el móvil.</p>'}
     <button class="btn primary wide" id="mkCount">Contar con el móvil</button><button class="btn link" id="mkGo">Apuntar a mano</button></div>`;
 }
 function wireMarks() { $('mkGo').onclick = () => marksSheet(); $('mkCount').onclick = countSheet; }
