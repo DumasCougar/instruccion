@@ -29,7 +29,7 @@ const fmtMark = (k, v) => { const u = METRICS[k].u; return u === 'a' ? roundsTex
 function metricOf(n) {
   if (/sentadilla/i.test(n)) return ['squat', /búlgara/i.test(n) ? 2 : 1];
   if (/flexión/i.test(n)) return ['push', 1];
-  if (/zancada/i.test(n)) return ['lunge', 1];
+  if (/zancada/i.test(n)) return ['lunge', /rodilla arriba/i.test(n) ? 2 : 1];
   if (/dominada/i.test(n)) return ['pull', 1];
   if (/burpee/i.test(n)) return ['burpee', 1];
   if (/^plancha/i.test(n)) return ['plank', 1];

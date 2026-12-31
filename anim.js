@@ -66,10 +66,42 @@
     "Cobra": ["cobra", 12, 4, 0],
     "Paloma (derecha)": ["paloma-derecha", 14, 4.8, 0],
     "Torsión tumbado": ["torsion-tumbado", 14, 5, 0],
-    "Relajación final": ["relajacion-final", 6, 6, 0]
+    "Relajación final": ["relajacion-final", 6, 6, 0],
+    "Silla en la pared": ["silla-en-la-pared", 6, 3.4, 0],
+    "Sentadilla sumo": ["sentadilla-sumo", 16, 2.2, 0],
+    "Zancada atrás": ["zancada-atras", 26, 3.6, 0],
+    "Zancada lateral": ["zancada-lateral", 26, 3.8, 0],
+    "Zancada con rodilla arriba": ["zancada-con-rodilla-arriba", 18, 2.4, 0],
+    "Zancada con salto": ["zancada-con-salto", 24, 2.0, 0],
+    "Flexión con manos abiertas": ["flexion-con-manos-abiertas", 16, 2.2, 0],
+    "Flexión de rodillas cerrada": ["flexion-de-rodillas-cerrada", 14, 2.2, 0],
+    "Flexión en pica": ["flexion-en-pica", 14, 2.2, 0],
+    "Flexión con toque de hombro": ["flexion-con-toque-de-hombro", 34, 5, 0],
+    "Patada de glúteo": ["patada-de-gluteo", 16, 2.2, 0],
+    "Puente marchando": ["puente-marchando", 24, 3.4, 0],
+    "Puente con pies en alto": ["puente-con-pies-en-alto", 14, 2.2, 0],
+    "Balanceo con mochila": ["balanceo-con-mochila", 16, 1.9, 0],
+    "Nadador": ["nadador", 14, 1.6, 0],
+    "Apertura con banda": ["apertura-con-banda", 16, 2.2, 0],
+    "Ángel boca abajo": ["angel-boca-abajo", 24, 3.4, 1],
+    "Aguante en la barra": ["aguante-en-la-barra", 6, 3.4, 0],
+    "Dominada supina": ["dominada-supina", 16, 2.6, 0],
+    "Bicho muerto": ["bicho-muerto", 24, 4, 0],
+    "Pájaro-perro": ["pajaro-perro", 26, 4.4, 0],
+    "Bicicleta de abdominales": ["bicicleta-de-abdominales", 22, 2.0, 1],
+    "Elevación de piernas": ["elevacion-de-piernas", 16, 3, 0],
+    "Navaja": ["navaja", 18, 2.6, 0],
+    "Escaladores inclinados": ["escaladores-inclinados", 16, 1.3, 1],
+    "Escaladores cruzados": ["escaladores-cruzados", 18, 1.3, 1],
+    "Paso del oso": ["paso-del-oso", 22, 1.5, 1],
+    "Boxeo al aire": ["boxeo-al-aire", 22, 1.3, 1],
+    "Skipping": ["skipping", 18, 0.72, 1],
+    "Patinador": ["patinador", 24, 2.2, 0],
+    "Saltos en plancha": ["saltos-en-plancha", 10, 1.1, 0],
+    "Rana": ["rana", 18, 1.9, 0]
   }/*F*/;
   const BASE = (document.currentScript && document.currentScript.src || location.href).replace(/[^/]*$/, '') + 'fig/', COLS = 6;
-  const alias = { 'Andar a paso vivo': 'Anda', 'Andar suave': 'Anda', 'Trote suave': 'Corre', 'Ritmo vivo': 'Corre' };
+  const alias = { 'Andar a paso vivo': 'Anda', 'Andar suave': 'Anda', 'Trote suave': 'Corre', 'Ritmo vivo': 'Corre', 'Zancada suave': 'Zancada alterna', 'Puente': 'Puente de glúteo con pausa', 'Flexión en la pared con pausa': 'Flexión en la pared', 'Flexión inclinada con pausa': 'Flexión inclinada', 'Puente a una pierna con pausa': 'Puente a una pierna', 'Remo con mochila con pausa': 'Remo con mochila' };
   const find = n => X[n] || X[alias[n]] || X[String(n).replace('(izquierda)', '(derecha)')] || null;
   const imgs = {};
   /** Descarga una hoja una sola vez; si falla, se puede volver a pedir. */

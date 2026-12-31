@@ -5,7 +5,7 @@ const MIN_REP = { squat: 1.2, push: 1, lunge: 1.2, pull: 1.5, burpee: 2.2, abs: 
 /** Lo mínimo que se tarda en hacer un ejercicio de repeticiones de la sesión. */
 function minSecs(st) {
   const m = metricOf(st.n), one = (m ? MIN_REP[m[0]] || 1.2 : 1.2) + (/pausa/i.test(st.n) ? 2 : 0);
-  return Math.ceil(st.r * (/una pierna|búlgara/i.test(st.n) ? 2 : 1) * one);
+  return Math.ceil(st.r * (/una pierna|búlgara/i.test(st.n) || /por pierna/i.test(st.d || '') ? 2 : 1) * one);
 }
 const minsText = s => s < 60 ? `${Math.ceil(s)} segundos` : s < 120 ? 'más de 1 minuto' : `unos ${Math.round(s / 60)} minutos`;
 

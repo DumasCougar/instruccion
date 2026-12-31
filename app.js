@@ -1,6 +1,6 @@
 // Instrucción · el Sargento te entrena (familia Trinchera)
 'use strict';
-const APP_VERSION = '0.24.0';
+const APP_VERSION = '0.25.0';
 const SUPA = 'https://gnhwgcsafiugqzkexblj.supabase.co';
 const SUPA_KEY = 'sb_publishable_YuSfwgApmlm0xcBwTAvN_Q_8KMisif4';
 const RANCHO_URL = 'https://dumascougar.github.io/rancho/';
@@ -56,51 +56,121 @@ if (DEMO && window.InstruccionDemo) cloud = window.InstruccionDemo(cloud);
 
 // ------------------------------------------------------------------ biblioteca de ejercicios
 // Cada patrón es una escalera: del más fácil al más difícil. t = por tiempo (segundos) o r = repeticiones.
+// alt = ejercicios del mismo escalón: se van turnando cada semana (ver turnOf).
 const LADDERS = {
   legs: [
-    { n: 'Sentadilla a la silla', d: 'Siéntate y levántate de una silla sin ayudarte de las manos. Pecho alto.', r: 12 },
-    { n: 'Sentadilla', d: 'Pies a la anchura de los hombros, baja como si te sentaras y sube empujando el suelo.', r: 15 },
-    { n: 'Sentadilla con pausa', d: 'Baja, aguanta 2 segundos abajo y sube con fuerza.', r: 12 },
-    { n: 'Zancada alterna', d: 'Paso largo adelante, baja hasta casi tocar con la rodilla y vuelve. Alterna piernas.', r: 16 },
-    { n: 'Sentadilla búlgara', d: 'Pie de atrás apoyado en una silla. Baja recto con la pierna de delante. Las reps son por pierna.', r: 10 },
-    { n: 'Sentadilla con salto', d: 'Sentadilla y salto explosivo. Aterriza suave, con las rodillas dobladas.', r: 12, jump: 1 },
+    { n: 'Sentadilla a la silla', d: 'Siéntate y levántate de una silla sin ayudarte de las manos. Pecho alto.', r: 12, alt: [
+      { n: 'Silla en la pared', d: 'Espalda contra la pared, muslos paralelos al suelo. Aguanta quieto.', t: 20 },
+    ] },
+    { n: 'Sentadilla', d: 'Pies a la anchura de los hombros, baja como si te sentaras y sube empujando el suelo.', r: 15, alt: [
+      { n: 'Sentadilla sumo', d: 'Pies muy abiertos y puntas hacia fuera. Baja recto, con las rodillas mirando a las puntas.', r: 15 },
+    ] },
+    { n: 'Sentadilla con pausa', d: 'Baja, aguanta 2 segundos abajo y sube con fuerza.', r: 12, alt: [
+      { n: 'Zancada atrás', d: 'Paso largo hacia atrás, baja la rodilla casi hasta el suelo y vuelve. Alterna piernas.', r: 14 },
+    ] },
+    { n: 'Zancada alterna', d: 'Paso largo adelante, baja hasta casi tocar con la rodilla y vuelve. Alterna piernas.', r: 16, alt: [
+      { n: 'Zancada lateral', d: 'Pies muy abiertos. Lleva el peso a un lado doblando esa rodilla y luego al otro.', r: 16 },
+    ] },
+    { n: 'Sentadilla búlgara', d: 'Pie de atrás apoyado en una silla. Baja recto con la pierna de delante. Las reps son por pierna.', r: 10, alt: [
+      { n: 'Zancada con rodilla arriba', d: 'Zancada atrás y, al subir, lleva esa rodilla al pecho. Reps por pierna.', r: 10 },
+    ] },
+    { n: 'Sentadilla con salto', d: 'Sentadilla y salto explosivo. Aterriza suave, con las rodillas dobladas.', r: 12, jump: 1, alt: [
+      { n: 'Zancada con salto', d: 'En zancada, salta y cambia de pierna en el aire. Cae suave, con las rodillas dobladas.', r: 12, jump: 1 },
+    ] },
   ],
   push: [
-    { n: 'Flexión en la pared', d: 'Manos en la pared a la altura del pecho, cuerpo recto. Acerca el pecho y empuja.', r: 15 },
-    { n: 'Flexión inclinada', d: 'Manos en una mesa o un banco. Cuerpo en bloque, del talón a la cabeza.', r: 12 },
-    { n: 'Flexión de rodillas', d: 'Rodillas en el suelo, cadera alineada. Baja el pecho hasta casi tocar.', r: 12 },
-    { n: 'Flexión', d: 'Manos bajo los hombros, abdomen firme. Baja controlado y empuja.', r: 10 },
-    { n: 'Flexión declinada', d: 'Pies sobre una silla o un banco. Más carga en hombros y pecho.', r: 10 },
-    { n: 'Flexión diamante', d: 'Manos juntas formando un rombo bajo el pecho. Codos pegados.', r: 8 },
+    { n: 'Flexión en la pared', d: 'Manos en la pared a la altura del pecho, cuerpo recto. Acerca el pecho y empuja.', r: 15, alt: [
+      { n: 'Flexión en la pared con pausa', d: 'Baja hacia la pared, aguanta 2 segundos cerca y empuja.', r: 12 },
+    ] },
+    { n: 'Flexión inclinada', d: 'Manos en una mesa o un banco. Cuerpo en bloque, del talón a la cabeza.', r: 12, alt: [
+      { n: 'Flexión inclinada con pausa', d: 'Manos en una mesa firme. Aguanta 2 segundos abajo y empuja.', r: 9 },
+    ] },
+    { n: 'Flexión de rodillas', d: 'Rodillas en el suelo, cadera alineada. Baja el pecho hasta casi tocar.', r: 12, alt: [
+      { n: 'Flexión de rodillas cerrada', d: 'Rodillas en el suelo y manos juntas bajo el pecho. Codos pegados al cuerpo.', r: 10 },
+    ] },
+    { n: 'Flexión', d: 'Manos bajo los hombros, abdomen firme. Baja controlado y empuja.', r: 10, alt: [
+      { n: 'Flexión con manos abiertas', d: 'Manos bastante más abiertas que los hombros. Trabaja más el pecho.', r: 10 },
+    ] },
+    { n: 'Flexión declinada', d: 'Pies sobre una silla o un banco. Más carga en hombros y pecho.', r: 10, alt: [
+      { n: 'Flexión en pica', d: 'Cadera arriba, en V. Baja la cabeza hacia el suelo entre las manos y empuja.', r: 8 },
+    ] },
+    { n: 'Flexión diamante', d: 'Manos juntas formando un rombo bajo el pecho. Codos pegados.', r: 8, alt: [
+      { n: 'Flexión con toque de hombro', d: 'Haz una flexión y, arriba, toca un hombro con la mano contraria. Alterna manos.', r: 10 },
+    ] },
   ],
   hinge: [
-    { n: 'Puente de glúteo', d: 'Tumbado boca arriba, rodillas dobladas. Sube la cadera apretando glúteos.', r: 15 },
-    { n: 'Puente de glúteo con pausa', d: 'Sube la cadera y aguanta 3 segundos arriba.', r: 12 },
-    { n: 'Puente a una pierna', d: 'Una pierna estirada al aire, sube la cadera con la otra. Reps por pierna.', r: 10 },
-    { n: 'Peso muerto con mochila', d: 'Mochila cargada en las manos, espalda recta. Lleva la cadera atrás y vuelve.', r: 12, eq: 'mochila' },
-    { n: 'Peso muerto a una pierna', d: 'De pie sobre una pierna, inclina el tronco con la espalda recta y vuelve. Reps por pierna.', r: 10 },
+    { n: 'Puente de glúteo', d: 'Tumbado boca arriba, rodillas dobladas. Sube la cadera apretando glúteos.', r: 15, alt: [
+      { n: 'Patada de glúteo', d: 'A cuatro patas, sube una pierna doblada con la planta hacia el techo. Reps por pierna.', r: 12 },
+    ] },
+    { n: 'Puente de glúteo con pausa', d: 'Sube la cadera y aguanta 3 segundos arriba.', r: 12, alt: [
+      { n: 'Puente marchando', d: 'Con la cadera arriba, levanta una rodilla y luego la otra sin que baje la cadera.', r: 16 },
+    ] },
+    { n: 'Puente a una pierna', d: 'Una pierna estirada al aire, sube la cadera con la otra. Reps por pierna.', r: 10, alt: [
+      { n: 'Puente con pies en alto', d: 'Talones en un escalón o un asiento que no se mueva. Sube la cadera apretando glúteos.', r: 14 },
+    ] },
+    { n: 'Peso muerto con mochila', d: 'Mochila cargada en las manos, espalda recta. Lleva la cadera atrás y vuelve.', r: 12, eq: 'mochila', alt: [
+      { n: 'Balanceo con mochila', d: 'Mochila bien cerrada y agarrada. Cadera atrás y golpe de cadera adelante para subirla al pecho.', r: 15, eq: 'mochila' },
+    ] },
+    { n: 'Peso muerto a una pierna', d: 'De pie sobre una pierna, inclina el tronco con la espalda recta y vuelve. Reps por pierna.', r: 10, alt: [
+      { n: 'Puente a una pierna con pausa', d: 'Sube la cadera con una sola pierna y aguanta 3 segundos arriba. Reps por pierna.', r: 10 },
+    ] },
   ],
   pull: [
-    { n: 'Superman', d: 'Boca abajo, levanta brazos y piernas a la vez y aguanta un segundo arriba.', r: 12 },
-    { n: 'Remo con mochila', d: 'Inclinado, espalda recta, tira de la mochila hacia el ombligo.', r: 12, eq: 'mochila' },
-    { n: 'Remo con banda', d: 'Banda sujeta delante, tira hacia el pecho juntando omóplatos.', r: 15, eq: 'banda' },
-    { n: 'Remo invertido bajo la mesa', d: 'Tumbado bajo una mesa robusta, agárrate al borde y sube el pecho. Comprueba que la mesa aguanta.', r: 10 },
-    { n: 'Dominada negativa', d: 'Sube de un salto a la barra y baja lo más lento que puedas.', r: 5, eq: 'barra' },
-    { n: 'Dominada', d: 'Desde colgado, sube hasta pasar la barbilla de la barra.', r: 5, eq: 'barra' },
+    { n: 'Superman', d: 'Boca abajo, levanta brazos y piernas a la vez y aguanta un segundo arriba.', r: 12, alt: [
+      { n: 'Nadador', d: 'Boca abajo, levanta un brazo y la pierna contraria. Cambia sin parar, como si nadaras.', r: 20 },
+    ] },
+    { n: 'Remo con mochila', d: 'Inclinado, espalda recta, tira de la mochila hacia el ombligo.', r: 12, eq: 'mochila', alt: [
+      { n: 'Remo con mochila con pausa', d: 'Tira de la mochila hacia el ombligo y aguanta 2 segundos arriba.', r: 10, eq: 'mochila' },
+    ] },
+    { n: 'Remo con banda', d: 'Banda sujeta delante, tira hacia el pecho juntando omóplatos.', r: 15, eq: 'banda', alt: [
+      { n: 'Apertura con banda', d: 'Brazos estirados delante. Abre la banda hasta el pecho juntando omóplatos.', r: 15, eq: 'banda' },
+    ] },
+    { n: 'Remo invertido bajo la mesa', d: 'Tumbado bajo una mesa robusta, agárrate al borde y sube el pecho. Comprueba que la mesa aguanta.', r: 10, alt: [
+      { n: 'Ángel boca abajo', d: 'Boca abajo con el pecho despegado, lleva los brazos de delante a la cadera y vuelve.', r: 14 },
+    ] },
+    { n: 'Dominada negativa', d: 'Sube de un salto a la barra y baja lo más lento que puedas.', r: 5, eq: 'barra', alt: [
+      { n: 'Aguante en la barra', d: 'Sube de un salto y aguanta con la barbilla por encima de la barra.', t: 15, eq: 'barra' },
+    ] },
+    { n: 'Dominada', d: 'Desde colgado, sube hasta pasar la barbilla de la barra.', r: 5, eq: 'barra', alt: [
+      { n: 'Dominada supina', d: 'Palmas mirando hacia ti. Sube hasta pasar la barbilla de la barra.', r: 5, eq: 'barra' },
+    ] },
   ],
   core: [
-    { n: 'Plancha de rodillas', d: 'Antebrazos y rodillas en el suelo, abdomen apretado.', t: 30 },
-    { n: 'Plancha', d: 'Antebrazos y puntas de los pies, cuerpo recto como una tabla.', t: 30 },
-    { n: 'Plancha con toque de hombro', d: 'En plancha alta, toca el hombro contrario sin mover la cadera.', t: 40 },
-    { n: 'Hollow', d: 'Boca arriba, brazos y piernas estirados y despegados del suelo. Zona lumbar pegada.', t: 30 },
-    { n: 'Plancha lateral con elevación', d: 'De lado sobre un antebrazo, sube y baja la cadera. Cambia de lado a la mitad.', t: 40 },
+    { n: 'Plancha de rodillas', d: 'Antebrazos y rodillas en el suelo, abdomen apretado.', t: 30, alt: [
+      { n: 'Bicho muerto', d: 'Boca arriba, estira un brazo atrás y la pierna contraria. Vuelve y cambia. Lumbar pegada.', t: 30 },
+    ] },
+    { n: 'Plancha', d: 'Antebrazos y puntas de los pies, cuerpo recto como una tabla.', t: 30, alt: [
+      { n: 'Pájaro-perro', d: 'A cuatro patas, estira un brazo y la pierna contraria. Aguanta un segundo y cambia.', t: 40 },
+    ] },
+    { n: 'Plancha con toque de hombro', d: 'En plancha alta, toca el hombro contrario sin mover la cadera.', t: 40, alt: [
+      { n: 'Bicicleta de abdominales', d: 'Boca arriba, lleva el codo hacia la rodilla contraria y cambia, sin tirar del cuello.', t: 40 },
+    ] },
+    { n: 'Hollow', d: 'Boca arriba, brazos y piernas estirados y despegados del suelo. Zona lumbar pegada.', t: 30, alt: [
+      { n: 'Elevación de piernas', d: 'Boca arriba, sube las piernas estiradas y bájalas despacio sin que toquen el suelo.', t: 30 },
+    ] },
+    { n: 'Plancha lateral con elevación', d: 'De lado sobre un antebrazo, sube y baja la cadera. Cambia de lado a la mitad.', t: 40, alt: [
+      { n: 'Navaja', d: 'Tumbado, sube a la vez piernas y tronco para tocarte los pies. Baja despacio.', t: 35 },
+    ] },
   ],
   cardio: [
-    { n: 'Marcha en el sitio', d: 'Rodillas arriba y brazos activos, a buen ritmo.', t: 40 },
-    { n: 'Jumping jack sin salto', d: 'Abre una pierna y los brazos a un lado, luego al otro.', t: 40 },
-    { n: 'Escaladores', d: 'En plancha alta, lleva las rodillas al pecho alternando, a ritmo.', t: 40 },
-    { n: 'Jumping jacks', d: 'Salta abriendo piernas y brazos, y vuelve.', t: 40, jump: 1 },
-    { n: 'Burpee', d: 'Agáchate, pies atrás a plancha, vuelve y salta arriba.', t: 40, jump: 1 },
+    { n: 'Marcha en el sitio', d: 'Rodillas arriba y brazos activos, a buen ritmo.', t: 40, alt: [
+      { n: 'Escaladores inclinados', d: 'Manos en una mesa firme. Lleva una rodilla al pecho y luego la otra, a tu ritmo.', t: 40 },
+    ] },
+    { n: 'Jumping jack sin salto', d: 'Abre una pierna y los brazos a un lado, luego al otro.', t: 40, alt: [
+      { n: 'Boxeo al aire', d: 'En guardia, lanza un puño y luego el otro girando la cintura. Vuelve siempre a la guardia.', t: 40 },
+    ] },
+    { n: 'Escaladores', d: 'En plancha alta, lleva las rodillas al pecho alternando, a ritmo.', t: 40, alt: [
+      { n: 'Escaladores cruzados', d: 'En plancha alta, lleva cada rodilla hacia el codo contrario, a ritmo.', t: 40 },
+      { n: 'Paso del oso', d: 'Manos y puntas de los pies en el suelo, rodillas despegadas. Avanza unos pasos y vuelve.', t: 35 },
+    ] },
+    { n: 'Jumping jacks', d: 'Salta abriendo piernas y brazos, y vuelve.', t: 40, jump: 1, alt: [
+      { n: 'Skipping', d: 'Corre en el sitio subiendo las rodillas a la altura de la cadera.', t: 40, jump: 1 },
+      { n: 'Patinador', d: 'Salta de lado de una pierna a la otra, cruzando la de atrás.', t: 40, jump: 1 },
+      { n: 'Saltos en plancha', d: 'En plancha alta, abre y cierra los pies con saltos cortos. Cadera quieta.', t: 35, jump: 1 },
+    ] },
+    { n: 'Burpee', d: 'Agáchate, pies atrás a plancha, vuelve y salta arriba.', t: 40, jump: 1, alt: [
+      { n: 'Rana', d: 'De plancha alta, salta con los pies hasta fuera de las manos y vuelve atrás.', t: 40, jump: 1 },
+    ] },
   ],
 };
 const PATTERN_NAME = { legs: 'piernas', push: 'empuje', hinge: 'cadera', pull: 'tirón', core: 'core', cardio: 'cardio' };
@@ -150,6 +220,30 @@ const STRETCH = [
   { n: 'Glúteo', d: 'Tumbado, cruza un tobillo sobre la rodilla contraria y tira del muslo. Cambia a la mitad.', t: 60 },
   { n: 'Postura del niño', d: 'De rodillas, siéntate sobre los talones y estira los brazos. Respira.', t: 45 },
 ];
+// Sesiones que se turnan cada semana. La primera es la completa; las otras se montan con las mismas posturas.
+const pose = (n, t, L = [...YOGA, ...STRETCH]) => Object.assign({}, L.find(x => x.n === n), { t });
+const PUENTE = { n: 'Puente', d: 'Boca arriba, pies en el suelo. Sube la cadera despacio y respira arriba.', t: 45 };
+const YOGAS = [
+  { sub: 'Movilidad, equilibrio y respiración', L: YOGA },
+  { sub: 'Fuerza y equilibrio', L: [pose('Respiración sentado', 45), pose('Gato y vaca', 45), pose('Perro boca abajo', 40),
+    { n: 'Plancha', d: 'Antebrazos y puntas de los pies, cuerpo recto. Respira sin prisa.', t: 30 }, pose('Cobra', 30), pose('Perro boca abajo', 40), pose('Montaña', 30),
+    pose('Guerrero I (derecha)', 45), pose('Guerrero I (izquierda)', 45), pose('Guerrero II (derecha)', 45), pose('Guerrero II (izquierda)', 45),
+    pose('Árbol (derecha)', 45), pose('Árbol (izquierda)', 45), PUENTE, pose('Postura del niño', 45), pose('Relajación final', 90)] },
+  { sub: 'Cadera y espalda', L: [pose('Respiración sentado', 60), pose('Gato y vaca', 75), pose('Postura del niño', 45), pose('Cobra', 40), pose('Perro boca abajo', 45),
+    pose('Paloma (derecha)', 60), pose('Paloma (izquierda)', 60), pose('Cadera', 60), PUENTE, pose('Glúteo', 60), pose('Torsión tumbado', 75), pose('Relajación final', 90)] },
+];
+const STRETCHES = [
+  { sub: 'Todo el cuerpo, de arriba abajo', L: STRETCH },
+  { sub: 'Piernas y cadera', L: [pose('Cuádriceps', 50), pose('Gemelos', 50), pose('Isquiotibiales', 50), pose('Cadera', 60), pose('Perro boca abajo', 45), pose('Paloma (derecha)', 40), pose('Paloma (izquierda)', 40), pose('Glúteo', 60), pose('Postura del niño', 45)] },
+  { sub: 'Cuello, hombros y espalda', L: [pose('Cuello', 50), pose('Hombros', 50), pose('Pecho', 40), pose('Espalda', 40), pose('Gato y vaca', 60), pose('Cobra', 40), pose('Postura del niño', 60), pose('Torsión tumbado', 60), pose('Montaña', 30)] },
+];
+const WARMUPS = [WARMUP, [
+  { n: 'Círculos de brazos', d: 'Círculos amplios hacia delante y hacia atrás.', t: 30 },
+  { n: 'Zancada suave', d: 'Zancadas cortas y lentas, alternando piernas, sin bajar del todo.', t: 30 },
+  { n: 'Boxeo al aire', d: 'Puños sueltos al aire, sin fuerza, girando la cintura.', t: 40 },
+  { n: 'Jumping jack sin salto', d: 'Abre una pierna y los brazos a un lado, luego al otro.', t: 40 },
+]];
+const COOLDOWNS = [COOLDOWN, [pose('Cadera', 40), pose('Gemelos', 40), pose('Espalda', 30)]];
 const RUN = [
   { title: 'Andar y correr', sub: '8 × (1 min corriendo + 2 andando)', reps: 8, on: 60, off: 120 },
   { title: 'Intervalos de carrera', sub: '6 × (3 min corriendo + 1 andando)', reps: 6, on: 180, off: 60 },
@@ -184,7 +278,7 @@ const GYM = {
 
 // ------------------------------------------------------------------ datos del usuario
 let D = null; let userName = ''; let isAdmin = store.get('admin', false);
-const blank = () => ({ v: 1, updatedAt: 0, profile: null, levels: {}, bonus: {}, week: null, log: [], weights: [], records: {}, gym: { table: 'A', custom: [], loads: {} }, marks: {}, ver: {}, intensity: 0, weighEvery: 14, rancho: null, alarm: null });
+const blank = () => ({ v: 1, updatedAt: 0, profile: null, levels: {}, bonus: {}, week: null, log: [], weights: [], records: {}, turns: null, gym: { table: 'A', custom: [], loads: {} }, marks: {}, ver: {}, intensity: 0, weighEvery: 14, rancho: null, alarm: null });
 const dataKey = () => 'data.' + (session?.user?.id || 'x');
 let saveT = null, saving = false;
 function save(remote = true) {
@@ -275,10 +369,21 @@ const ladderFor = p => {
   const eq = D.profile?.equip || [], soft = !!D.profile?.soft;
   return LADDERS[p].filter(x => (!x.eq || eq.includes(x.eq)) && !(soft && x.jump));
 };
-function exFor(p) {
+// Cada semana tocan otros ejercicios del mismo escalón; dentro de la semana no cambian, para poder progresar. La B va un turno por delante de la A.
+const ROT = { legs: 0, push: 1, hinge: 0, pull: 1, core: 0, cardio: 1 };
+const weekNo = date => Math.round((Date.parse(mondayOf(date) + 'T12:00:00Z') - Date.parse('2026-12-28T12:00:00Z')) / 6048e5);
+const optsOf = x => { const eq = D.profile?.equip || [], soft = !!D.profile?.soft; return [x, ...(x.alt || []).filter(a => (!a.eq || eq.includes(a.eq)) && !(soft && a.jump))]; };
+const turnKey = (p, variant) => p + (variant === 'B' ? 'B' : '');
+/** Turno de un patrón en una semana, más los cambios que haya pedido el usuario esa semana. */
+function turnOf(p, variant, date) {
+  const own = D.turns?.m === mondayOf(date) ? D.turns[turnKey(p, variant)] || 0 : 0;
+  return weekNo(date) + ROT[p] + (variant === 'B' ? 1 : 0) + own;
+}
+const pickTurn = (L, k) => L[((k % L.length) + L.length) % L.length];
+function exFor(p, variant, date = todayIso()) {
   const L = ladderFor(p); const lv = clamp(D.levels[p] ?? 0, 0, L.length - 1);
   const I = intensity(), up = I === 2 && lv < L.length - 1, mul = I === 2 ? (up ? 1.2 : 1.4) : I ? 1.2 : 1;   // la máxima sube además de ejercicio
-  const x = L[up ? lv + 1 : lv]; const bonus = up ? 0 : D.bonus[p] || 0;
+  const { alt, ...x } = pickTurn(optsOf(L[up ? lv + 1 : lv]), turnOf(p, variant, date)); const bonus = up ? 0 : D.bonus[p] || 0;
   return Object.assign({ p }, x, x.r ? { r: Math.round((x.r + bonus) * mul) } : { t: Math.round((x.t + bonus * 5) * mul / 5) * 5 });
 }
 const INTENSITY = { 0: 'Normal', 1: 'Fuerte', 2: 'Máxima' };
@@ -305,13 +410,13 @@ function presc(min = 30) {
   if (min <= 15) return { mode: 'sets', rest: min <= 10 ? 20 : 30 };   // sesión corta: se descansa menos para que quepa
   return { mode: 'sets', rest: (g === 'fuerza' ? 75 : 60) - I * 10 };
 }
-function buildFlow(kind) {
+function buildFlow(kind, date = todayIso()) {
   const steps = [];
   if (kind === 'yoga' || kind === 'stretch') {
-    const L = kind === 'yoga' ? YOGA : STRETCH;
+    const S = pickTurn(kind === 'yoga' ? YOGAS : STRETCHES, weekNo(date)), L = S.L;
     L.forEach(x => steps.push({ phase: kind === 'yoga' ? 'Yoga' : 'Estiramientos', n: x.n, d: x.d, t: x.t }));
     sidePauses(steps);
-    return { variant: kind, kind, title: KINDS[kind].t, sub: kind === 'yoga' ? 'Movilidad, equilibrio y respiración' : 'Todo el cuerpo, de arriba abajo', exs: L, steps, mode: 'flow', secs: stepsSecs(steps) };
+    return { variant: kind, kind, title: KINDS[kind].t, sub: S.sub, exs: L, steps, mode: 'flow', secs: stepsSecs(steps) };
   }
   const r = RUN[clamp(D.levels.run ?? 0, 0, RUN.length - 1)];
   steps.push({ phase: 'Calentamiento', n: 'Andar a paso vivo', d: 'Ve soltando piernas y brazos.', t: 300 });
@@ -324,13 +429,13 @@ function buildFlow(kind) {
   return { variant: 'run', kind: 'run', title: r.title, sub: r.sub, exs: [], steps, mode: 'flow', secs: stepsSecs(steps) };
 }
 function buildSession(variant, day) {
-  if (['yoga', 'stretch', 'run'].includes(variant)) return buildFlow(variant);
+  if (['yoga', 'stretch', 'run'].includes(variant)) return buildFlow(variant, day?.date);
   const v = VARIANTS[variant] || VARIANTS.A; const min = minutesOf(day), P = presc(min), short = min <= 10;
-  const exs = v.p.map(exFor);
+  const date = day?.date || todayIso(), exs = v.p.map(p => exFor(p, variant, date));
   const main = (short ? min - 1 : Math.max(8, min - 7)) * 60;
   const steps = [];
   const add = (phase, x, extra = {}) => steps.push(Object.assign({ phase, n: x.n, d: x.d, t: x.t, r: x.r }, extra));
-  (short ? WARMUP.slice(min <= 5 ? 3 : 2) : WARMUP).forEach(x => add('Calentamiento', x));
+  (short ? pickTurn(WARMUPS, weekNo(date)).slice(min <= 5 ? 3 : 2) : pickTurn(WARMUPS, weekNo(date))).forEach(x => add('Calentamiento', x));
   let rounds, sets;
   if (P.mode === 'circuit') {
     const rt = exs.length * (P.work + P.rest) + P.roundRest;
@@ -351,7 +456,7 @@ function buildSession(variant, day) {
       }
     });
   }
-  if (!short) COOLDOWN.forEach(x => add('Vuelta a la calma', x));
+  if (!short) pickTurn(COOLDOWNS, weekNo(date)).forEach(x => add('Vuelta a la calma', x));
   steps.forEach((s, i) => { if (s.phase && s.phase.includes('serie')) s.phase = s.phase.replace(/^.* · /, ''); });
   const secs = stepsSecs(steps);
   return { variant, title: v.title, sub: v.sub, exs, steps, rounds, sets, mode: P.mode, P, secs };
@@ -539,7 +644,7 @@ function viewToday() {
       <p class="soft small">${s.mode === 'circuit' ? `Circuito: ${s.rounds} ${s.rounds === 1 ? 'ronda' : 'rondas'} de ${s.P.work} s de trabajo y ${s.P.rest} s de descanso.` : `${s.sets} ${s.sets === 1 ? 'serie' : 'series'} de cada ejercicio, ${s.P.rest} s de descanso entre series.`}</p>
       <div class="field"><label>Tiempo para hoy (minutos)</label><div class="chips mini" id="tdMin">${TIMES.map(m => `<button class="chip${m === minutesOf(d) ? ' on' : ''}" data-v="${m}" aria-pressed="${m === minutesOf(d)}">${m}</button>`).join('')}</div></div>
       ${D.profile.soft ? '' : `<div class="field"><label>Intensidad</label><div class="chips" id="tdInt">${Object.entries(INTENSITY).map(([k, v]) => `<button class="chip${+k === intensity() ? ' on' : ''}" data-v="${k}" aria-pressed="${+k === intensity()}">${v}</button>`).join('')}</div>${intensity() ? `<p class="soft small">${INT_TEXT[intensity()]}</p>` : ''}</div>`}
-      <p class="soft small">Toca un ejercicio para hacerlo más fácil o más difícil.</p>
+      <p class="soft small">Toca un ejercicio para hacerlo más fácil, más difícil o cambiarlo por otro.</p>
       <ul class="exlist">${s.exs.map(x => `<li data-ex="${x.p}" role="button" tabindex="0"><i class="exa" data-n="${esc(x.n)}"></i><span>${esc(x.n)}</span><span>${x.r ? (s.mode === 'circuit' ? s.P.work + ' s' : x.r + ' reps') : (s.mode === 'circuit' ? s.P.work : x.t) + ' s'}</span></li>`).join('')}</ul>
       <button class="btn ${d.done ? 'ghost' : 'primary'} wide" id="goTrain">${d.done ? 'Repetir la sesión' : 'Empezar la instrucción'}</button></div>`;
   } else if (d.kind === 'walk') {
@@ -590,7 +695,7 @@ function viewToday() {
   $('goTrain')?.addEventListener('click', () => startSession(d.variant, d));
   const pickChip = (id, f) => { if ($(id)) $(id).onclick = e => { const c = e.target.closest('.chip'); if (c) { f(+c.dataset.v); save(); render(); } }; };
   pickChip('tdMin', v => { d.min = v; }); pickChip('tdInt', v => { D.intensity = v; });
-  $('view').querySelectorAll('[data-ex]').forEach(li => { li.onclick = () => exSheet(li.dataset.ex); li.onkeydown = e => { if (e.key === 'Enter') exSheet(li.dataset.ex); }; });
+  $('view').querySelectorAll('[data-ex]').forEach(li => { const open = () => exSheet(li.dataset.ex, todayPlan()?.variant); li.onclick = open; li.onkeydown = e => { if (e.key === 'Enter') open(); }; });
   wireWeigh();
   mountAnims($('view'));
   $('goFlow')?.addEventListener('click', () => startSession(d.kind, d));
@@ -602,15 +707,17 @@ function viewToday() {
   window.Diana && Diana.wire();
 }
 /** Subir o bajar un ejercicio concreto en su escalera de dificultad. */
-function exSheet(p) {
-  const L = ladderFor(p), lv = clamp(D.levels[p] ?? 0, 0, L.length - 1), up = intensity() === 2 && lv < L.length - 1, x = exFor(p), b0 = D.bonus[p] || 0;
-  const at = up ? lv + 1 : lv, top = lv >= L.length - 1;
+function exSheet(p, variant) {
+  const L = ladderFor(p), lv = clamp(D.levels[p] ?? 0, 0, L.length - 1), up = intensity() === 2 && lv < L.length - 1, x = exFor(p, variant), b0 = D.bonus[p] || 0;
+  const at = up ? lv + 1 : lv, top = lv >= L.length - 1, opts = optsOf(L[at]), next = pickTurn(opts, turnOf(p, variant, todayIso()) + 1);
   const b = openSheet(`<div class="eyebrow">Escalón ${at + 1} de ${L.length} · ${PATTERN_NAME[p]}</div><h2>${esc(x.n)}</h2><i class="exa big" data-n="${esc(x.n)}"></i><p class="soft">${esc(x.d)}</p>
     ${up ? '<p class="soft small">Con la intensidad máxima ves un escalón por encima del tuyo.</p>' : ''}
-    <p class="soft small">${at >= L.length - 1 ? 'Es el más difícil que tengo para ti. Puedo pedirte más cantidad.' : `Siguiente escalón: ${esc(L[at + 1].n)}.`}</p>
+    <p class="soft small">${at >= L.length - 1 ? 'Es el más difícil que tengo para ti. Puedo pedirte más cantidad.' : `Siguiente escalón: ${esc(pickTurn(optsOf(L[at + 1]), turnOf(p, variant, todayIso())).n)}.`}</p>
+    ${opts.length > 1 ? `<button class="btn ghost wide" id="exSwap">Cambiar por: ${esc(next.n)}</button><p class="soft small">Es del mismo escalón y vale para esta semana. El lunes cambian solos.</p>` : ''}
     <div class="actions"><button class="btn ghost" id="exLo"${lv || b0 ? '' : ' disabled'}>Más fácil</button><button class="btn primary" id="exHi">Más difícil</button></div>`);
   mountAnims(b);
-  const set = f => { f(); save(); render(); exSheet(p); };
+  const set = f => { f(); save(); render(); exSheet(p, variant); };
+  b.querySelector('#exSwap')?.addEventListener('click', () => set(() => { const m = mondayOf(todayIso()), k = turnKey(p, variant); if (D.turns?.m !== m) D.turns = { m }; D.turns[k] = (D.turns[k] || 0) + 1; }));
   b.querySelector('#exHi').onclick = () => set(() => { if (top) D.bonus[p] = b0 + 2; else { D.levels[p] = lv + 1; D.bonus[p] = 0; } });
   b.querySelector('#exLo').onclick = () => set(() => { if (b0 > 0) D.bonus[p] = Math.max(0, b0 - 2); else D.levels[p] = Math.max(0, lv - 1); });
 }
@@ -738,7 +845,7 @@ function dayDetail(d, i) {
   }
   const s = buildSession(d.variant, d);
   const b = openSheet(`<div class="eyebrow">${DAYS_L[i]} ${+d.date.slice(8)} · ${Math.round(s.secs / 60)} min</div><h2>${esc(s.title)}: ${esc(s.sub)}</h2>
-    ${['A', 'B'].includes(d.variant) ? `<p class="abnote">Hay dos instrucciones y se van alternando para que cada músculo descanse: la <b>A</b> trabaja piernas, empuje y core; la <b>B</b>, cadera, espalda y core. Hoy toca la <b>${d.variant}</b>.</p>` : ''}
+    ${['A', 'B'].includes(d.variant) ? `<p class="abnote">Hay dos instrucciones y se van alternando para que cada músculo descanse: la <b>A</b> trabaja piernas, empuje y core; la <b>B</b>, cadera, espalda y core. Hoy toca la <b>${d.variant}</b>. Cada lunes cambian los ejercicios por otros de tu mismo nivel.</p>` : ''}
     <ul class="exlist">${s.exs.map(x => `<li><i class="exa" data-n="${esc(x.n)}"></i><span><b>${esc(x.n)}</b><br><small class="soft">${esc(x.d)}</small></span><span>${x.r ? x.r + ' reps' : x.t + ' s'}</span></li>`).join('')}</ul>
     <div class="actions"><button class="btn primary" id="go">Empezar</button>${['A', 'B'].includes(d.variant) ? `<button class="btn ghost" id="sw">Hacer la ${d.variant === 'A' ? 'B' : 'A'}</button>` : ''}<button class="btn ghost" id="rest">Descansar</button></div>
     <label>O cambiar este día por</label><div class="chips">${[['walk', 'Marcha'], ['run', 'Carrera'], ['bike', 'Bici'], ['yoga', 'Yoga'], ['stretch', 'Estiramientos'], ['box', 'Fit Boxing']].map(([k, v]) => `<button class="chip" data-k="${k}">${v}</button>`).join('')}</div>`);
