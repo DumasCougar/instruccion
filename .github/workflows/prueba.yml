@@ -2,8 +2,9 @@ name: Prueba APK
 on:
   push:
     branches: [prueba-apk]
+    paths: ['app.apk', 'prueba.sh']
 permissions:
-  contents: read
+  contents: write
 jobs:
   prueba:
     runs-on: ubuntu-latest
@@ -22,6 +23,11 @@ jobs:
           profile: pixel_6
           disk-size: 4096M
           script: bash prueba.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: res, path: res }
+      - if: always()
+        run: |
+          pip install -q pillow; python3 -c "
+          from PIL import Image;import glob
+          F=sorted(glob.glob('res/*.png'));o=Image.new('RGB',(300*len(F),667))
+          for i,f in enumerate(F): o.paste(Image.open(f).convert('RGB').resize((300,667)),(300*i,0))
+          o.save('hoja.jpg',quality=85)"
+          git add hoja.jpg && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Capturas" && git push -q origin HEAD:prueba-apk
